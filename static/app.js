@@ -8,9 +8,11 @@ const state = {
   isSpeaking: false,
   autoSpeak: true,
   apiKey: localStorage.getItem('gemini_api_key') || '',
-  selectedVoice: null,
+  neuralVoice: localStorage.getItem('neural_voice') || 'it-IT-DiegoNeural',
   voiceRate: parseFloat(localStorage.getItem('voice_rate') || '1.0')
 };
+
+let currentAudio = null;
 
 // Elementi DOM
 const chatContainer = document.getElementById('chat-container');
@@ -101,63 +103,96 @@ function stopRecording() {
   }
 }
 
-// Sintesi Vocale (TTS)
+// Voci Neurali Didattiche di Alta Qualità (Edge-TTS)
+const NEURAL_VOICES = [
+  { id: 'it-IT-DiegoNeural', label: '👨‍🏫 Professore Diego (Tono caldo, autorevole ed espressivo - Consigliato)' },
+  { id: 'it-IT-ElsaNeural', label: '👩‍🏫 Professoressa Elsa (Tono chiaro, brillante ed empatico)' },
+  { id: 'it-IT-GiuseppeMultilingualNeural', label: '👨‍🏫 Docente Giuseppe (Tono accademico e formale)' },
+  { id: 'it-IT-IsabellaNeural', label: '👩‍🏫 Professoressa Isabella (Tono calmo e riflessivo)' }
+];
+
 function loadVoices() {
-  if (!('speechSynthesis' in window)) return;
-  const voices = window.speechSynthesis.getVoices();
-  const italianVoices = voices.filter(v => v.lang.startsWith('it'));
-  
   voiceSelect.innerHTML = '';
-  italianVoices.forEach((v, index) => {
+  NEURAL_VOICES.forEach(v => {
     const opt = document.createElement('option');
-    opt.value = v.name;
-    opt.textContent = `${v.name} (${v.lang})`;
+    opt.value = v.id;
+    opt.textContent = v.label;
+    if (v.id === state.neuralVoice) opt.selected = true;
     voiceSelect.appendChild(opt);
   });
-
-  const savedVoiceName = localStorage.getItem('selected_voice');
-  if (savedVoiceName) {
-    const found = italianVoices.find(v => v.name === savedVoiceName);
-    if (found) state.selectedVoice = found;
-  } else if (italianVoices.length > 0) {
-    state.selectedVoice = italianVoices[0];
-  }
 }
+loadVoices();
 
-if ('speechSynthesis' in window) {
-  window.speechSynthesis.onvoiceschanged = loadVoices;
-  loadVoices();
-}
-
-function speakText(text) {
-  if (!('speechSynthesis' in window) || !state.autoSpeak) return;
+async function speakText(text) {
+  if (!state.autoSpeak || !text) return;
 
   stopSpeaking();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = 'it-IT';
-  utterance.rate = state.voiceRate;
-  if (state.selectedVoice) {
-    utterance.voice = state.selectedVoice;
+  state.isSpeaking = true;
+  visualizer.classList.add('speaking');
+  voiceStateLabel.textContent = '🔊 Il Professore sta spiegando...';
+
+  try {
+    const ratePercent = Math.round((state.voiceRate - 1.0) * 100);
+    const rateStr = ratePercent >= 0 ? `+${ratePercent}%` : `${ratePercent}%`;
+
+    const response = await fetch('/api/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: text,
+        voice: state.neuralVoice,
+        rate: rateStr
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error('TTS server error');
+    }
+
+    const blob = await response.blob();
+    const audioUrl = URL.createObjectURL(blob);
+    currentAudio = new Audio(audioUrl);
+
+    currentAudio.onplay = () => {
+      state.isSpeaking = true;
+      visualizer.classList.add('speaking');
+      voiceStateLabel.textContent = '🔊 Il Professore sta parlando...';
+    };
+
+    currentAudio.onended = () => {
+      stopSpeaking();
+    };
+
+    currentAudio.onerror = () => {
+      stopSpeaking();
+    };
+
+    await currentAudio.play();
+
+  } catch (err) {
+    console.warn('Fallback su sintesi browser:', err);
+    // Fallback su sintesi di sistema se il server o la connessione audio fallisce
+    if ('speechSynthesis' in window) {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'it-IT';
+      utterance.rate = state.voiceRate;
+      utterance.onend = stopSpeaking;
+      utterance.onerror = stopSpeaking;
+      window.speechSynthesis.speak(utterance);
+    } else {
+      stopSpeaking();
+    }
   }
-
-  utterance.onstart = () => {
-    state.isSpeaking = true;
-    visualizer.classList.add('speaking');
-    voiceStateLabel.textContent = '🔊 Il Professore sta spiegando...';
-  };
-
-  utterance.onend = () => {
-    stopSpeaking();
-  };
-
-  utterance.onerror = () => {
-    stopSpeaking();
-  };
-
-  window.speechSynthesis.speak(utterance);
 }
 
 function stopSpeaking() {
+  if (currentAudio) {
+    try {
+      currentAudio.pause();
+      currentAudio.currentTime = 0;
+    } catch (e) {}
+    currentAudio = null;
+  }
   if ('speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
@@ -165,6 +200,7 @@ function stopSpeaking() {
   visualizer.classList.remove('speaking');
   voiceStateLabel.textContent = 'Pronto per la tua risposta o domanda';
 }
+
 
 // Gestione invio messaggi e chat
 async function sendMessage(content) {
@@ -367,16 +403,13 @@ btnSaveSettings.addEventListener('click', () => {
   if (key) localStorage.setItem('gemini_api_key', key);
   else localStorage.removeItem('gemini_api_key');
 
-  const voiceName = voiceSelect.value;
-  const voices = window.speechSynthesis.getVoices();
-  state.selectedVoice = voices.find(v => v.name === voiceName) || null;
-  if (state.selectedVoice) {
-    localStorage.setItem('selected_voice', state.selectedVoice.name);
-  }
+  const voiceId = voiceSelect.value;
+  state.neuralVoice = voiceId;
+  localStorage.setItem('neural_voice', voiceId);
 
   state.voiceRate = parseFloat(voiceRateInput.value);
   localStorage.setItem('voice_rate', state.voiceRate);
 
   settingsModal.classList.remove('active');
-  alert('Impostazioni salvate!');
+  alert('Impostazioni e voce salvate con successo!');
 });

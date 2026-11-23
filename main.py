@@ -1,12 +1,14 @@
 import os
 import io
+import re
 from typing import List, Dict, Any, Optional
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
+import edge_tts
 
 # Carica variabili d'ambiente da .env
 load_dotenv()
@@ -42,6 +44,34 @@ class SaveDriveRequest(BaseModel):
     messages: List[Dict[str, str]]
     subject: str = "Studio Vocale"
     api_key: Optional[str] = None
+
+class TTSRequest(BaseModel):
+    text: str
+    voice: Optional[str] = "it-IT-DiegoNeural"
+    rate: Optional[str] = "+0%"
+
+def clean_text_for_speech(text: str) -> str:
+    text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text)
+    text = re.sub(r'[*_`#~]', '', text)
+    text = re.sub(r'\s+', ' ', text).strip()
+    return text
+
+@app.post("/api/tts")
+async def tts_endpoint(req: TTSRequest):
+    try:
+        clean_text = clean_text_for_speech(req.text)
+        if not clean_text:
+            raise HTTPException(status_code=400, detail="Testo vuoto")
+        voice_to_use = req.voice or "it-IT-DiegoNeural"
+        communicate = edge_tts.Communicate(clean_text, voice=voice_to_use, rate=req.rate or "+0%")
+        audio_bytes = bytearray()
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                audio_bytes.extend(chunk["data"])
+        return Response(content=bytes(audio_bytes), media_type="audio/mpeg")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @app.get("/api/status")
 async def get_status():
