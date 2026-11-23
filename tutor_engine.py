@@ -3,7 +3,7 @@ import json
 import requests
 from typing import List, Dict, Any, Optional
 
-DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 
 SYSTEM_PROMPTS = {
     "study": """Sei un professore universitario appassionato, brillante, paziente e molto espressivo.
