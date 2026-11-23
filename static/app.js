@@ -130,34 +130,20 @@ async function speakText(text, isManual = false) {
   stopSpeaking();
   state.isSpeaking = true;
   visualizer.classList.add('speaking');
-  voiceStateLabel.textContent = '🔊 Generazione audio neurale del Professore...';
+  voiceStateLabel.textContent = '🔊 Il Professore sta per parlare...';
 
   try {
     const ratePercent = Math.round((state.voiceRate - 1.0) * 100);
     const rateStr = ratePercent >= 0 ? `+${ratePercent}%` : `${ratePercent}%`;
 
-    const response = await fetch('/api/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        text: text,
-        voice: state.neuralVoice,
-        rate: rateStr
-      })
-    });
-
-    if (!response.ok) {
-      throw new Error('TTS server error: ' + response.status);
-    }
-
-    const blob = await response.blob();
-    const audioUrl = URL.createObjectURL(blob);
-    currentAudio = new Audio(audioUrl);
+    // Streaming diretto: il browser riproduce subito i primi frame audio senza attendere il download completo
+    const ttsUrl = `/api/tts-stream?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(state.neuralVoice)}&rate=${encodeURIComponent(rateStr)}&_t=${Date.now()}`;
+    currentAudio = new Audio(ttsUrl);
 
     currentAudio.onplay = () => {
       state.isSpeaking = true;
       visualizer.classList.add('speaking');
-      voiceStateLabel.textContent = '🔊 Il Professore sta parlando...';
+      voiceStateLabel.textContent = '🔊 Il Professore sta spiegando...';
     };
 
     currentAudio.onended = () => {
@@ -165,24 +151,28 @@ async function speakText(text, isManual = false) {
     };
 
     currentAudio.onerror = (e) => {
-      console.error('Audio playback error', e);
-      stopSpeaking();
+      console.warn('Errore streaming audio, fallback su sintesi locale:', e);
+      fallbackSpeech(text);
     };
 
     await currentAudio.play();
 
   } catch (err) {
-    console.warn('Fallback su sintesi browser:', err);
-    if ('speechSynthesis' in window) {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'it-IT';
-      utterance.rate = state.voiceRate;
-      utterance.onend = stopSpeaking;
-      utterance.onerror = stopSpeaking;
-      window.speechSynthesis.speak(utterance);
-    } else {
-      stopSpeaking();
-    }
+    console.warn('Fallback immediato:', err);
+    fallbackSpeech(text);
+  }
+}
+
+function fallbackSpeech(text) {
+  if ('speechSynthesis' in window) {
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'it-IT';
+    utterance.rate = state.voiceRate;
+    utterance.onend = stopSpeaking;
+    utterance.onerror = stopSpeaking;
+    window.speechSynthesis.speak(utterance);
+  } else {
+    stopSpeaking();
   }
 }
 
