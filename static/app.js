@@ -123,13 +123,14 @@ function loadVoices() {
 }
 loadVoices();
 
-async function speakText(text) {
-  if (!state.autoSpeak || !text) return;
+async function speakText(text, isManual = false) {
+  if (!text) return;
+  if (!isManual && !state.autoSpeak) return;
 
   stopSpeaking();
   state.isSpeaking = true;
   visualizer.classList.add('speaking');
-  voiceStateLabel.textContent = '🔊 Il Professore sta spiegando...';
+  voiceStateLabel.textContent = '🔊 Generazione audio neurale del Professore...';
 
   try {
     const ratePercent = Math.round((state.voiceRate - 1.0) * 100);
@@ -146,7 +147,7 @@ async function speakText(text) {
     });
 
     if (!response.ok) {
-      throw new Error('TTS server error');
+      throw new Error('TTS server error: ' + response.status);
     }
 
     const blob = await response.blob();
@@ -163,7 +164,8 @@ async function speakText(text) {
       stopSpeaking();
     };
 
-    currentAudio.onerror = () => {
+    currentAudio.onerror = (e) => {
+      console.error('Audio playback error', e);
       stopSpeaking();
     };
 
@@ -171,7 +173,6 @@ async function speakText(text) {
 
   } catch (err) {
     console.warn('Fallback su sintesi browser:', err);
-    // Fallback su sintesi di sistema se il server o la connessione audio fallisce
     if ('speechSynthesis' in window) {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = 'it-IT';
@@ -267,7 +268,7 @@ function appendMessage(role, text) {
     const listenBtn = document.createElement('button');
     listenBtn.className = 'speak-msg-btn';
     listenBtn.textContent = '🔊 Ascolta';
-    listenBtn.onclick = () => speakText(text);
+    listenBtn.onclick = () => speakText(text, true);
     actions.appendChild(listenBtn);
     bubble.appendChild(actions);
   }
@@ -275,6 +276,18 @@ function appendMessage(role, text) {
   chatContainer.appendChild(bubble);
   chatContainer.scrollTop = chatContainer.scrollHeight;
 }
+
+// Inizializza pulsante ascolto messaggio di benvenuto
+const btnWelcomeSpeak = document.getElementById('btn-welcome-speak');
+if (btnWelcomeSpeak) {
+  btnWelcomeSpeak.addEventListener('click', () => {
+    const welcomeMsg = document.querySelector('.welcome-bubble .msg-content');
+    if (welcomeMsg) {
+      speakText(welcomeMsg.innerText.trim(), true);
+    }
+  });
+}
+
 
 // Event Listeners
 btnMic.addEventListener('click', () => {
