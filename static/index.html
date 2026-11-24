@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Professore Vocale AI - Studio, Feynman & Drive</title>
-  <link rel="stylesheet" href="/static/style.css?v=5">
+  <link rel="stylesheet" href="/static/style.css?v=6">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -127,11 +127,26 @@
         </div>
       </div>
 
+      <!-- Salvataggio Manuale Locale con Scelta Cartella -->
+      <div class="sidebar-section action-card manual-save-card">
+        <h3>💾 Salva in Locale (Scegli Cartella)</h3>
+        <p class="small-text">Scegli dove salvare i tuoi appunti e schemi direttamente sul tuo computer.</p>
+        <div class="manual-save-buttons">
+          <button class="primary-btn action-sm" id="btn-save-manual-summary" title="Genera la scheda di studio e scegli dove salvarla sul tuo PC">
+            💾 Salva Scheda di Studio con Nome...
+          </button>
+          <button class="secondary-btn action-sm" id="btn-export-transcript" title="Esporta l'intera trascrizione audio/testo della lezione">
+            📥 Esporta Trascrizione Lezione...
+          </button>
+        </div>
+        <div id="manual-save-feedback" class="status-box"></div>
+      </div>
+
       <!-- Card Google Drive -->
       <div class="sidebar-section action-card">
         <h3>☁️ Cloud Google Drive</h3>
-        <p class="small-text">Salva un riassunto strutturato con concetti compresi, punti deboli e ripasso.</p>
-        <button class="primary-btn pulse-on-hover" id="btn-save-drive">
+        <p class="small-text">Sincronizza automaticamente sul tuo Drive nella cartella dedicata.</p>
+        <button class="secondary-btn pulse-on-hover" id="btn-save-drive">
           Salva Scheda su Drive
         </button>
         <div id="drive-feedback" class="status-box"></div>
@@ -232,6 +247,51 @@
           <span id="rate-value">1.0x</span>
         </div>
 
+        <!-- Sezione Provider Voce & ElevenLabs -->
+        <hr class="modal-divider">
+        <div class="tts-provider-section">
+          <h4>🎙️ Motore Vocale & ElevenLabs (Voci Esterne / Clonate)</h4>
+          <p class="small-text">Scegli tra Microsoft Edge (gratuito) oppure ElevenLabs per voci ultra-realistiche e cloni audio.</p>
+          
+          <div class="form-group">
+            <label for="tts-provider-select">Provider Voce:</label>
+            <select id="tts-provider-select" class="form-select">
+              <option value="edge" selected>Microsoft Edge Neural (Gratuito & Illimitato)</option>
+              <option value="elevenlabs">ElevenLabs (Massimo Realismo & Voci Clonate)</option>
+            </select>
+          </div>
+
+          <div id="elevenlabs-settings-wrap" style="display: none; flex-direction: column; gap: 10px; margin-top: 8px;">
+            <div class="form-group">
+              <label for="eleven-key-input">ElevenLabs API Key:</label>
+              <input type="password" id="eleven-key-input" placeholder="sk_...">
+              <small>Ottienila su <a href="https://elevenlabs.io" target="_blank" style="color: #38bdf8;">elevenlabs.io</a>.</small>
+            </div>
+
+            <div class="form-group">
+              <label for="eleven-voice-select">Voce ElevenLabs attiva:</label>
+              <select id="eleven-voice-select" class="form-select">
+                <option value="21m00Tcm4TlvDq8ikWAM">Rachel (Calma & Chiara)</option>
+                <option value="pNInz6obpgDQGcFmaJgB">Adam (Profondo & Autorevole)</option>
+                <option value="ErXwobaYiN019PkySvjV">Antoni (Espressivo)</option>
+              </select>
+              <button class="secondary-btn action-sm" id="btn-refresh-eleven-voices" style="margin-top: 4px;">🔄 Carica le mie voci da ElevenLabs</button>
+            </div>
+
+            <!-- Clona voce da file audio esterno -->
+            <details class="drive-guide-accordion" style="margin-top: 6px;">
+              <summary>🎙️ Clona una Voce da File Audio Esterno (.mp3 / .wav)</summary>
+              <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 8px;">
+                <p class="small-text">Carica una registrazione di 1 o 2 minuti di una persona che parla per clonarne istantaneamente la voce.</p>
+                <input type="text" id="clone-voice-name" class="form-select" placeholder="Nome voce (es. Professore Rossi)">
+                <input type="file" id="clone-audio-file" accept="audio/mp3,audio/wav,audio/m4a,audio/ogg">
+                <button class="primary-btn action-sm" id="btn-clone-voice">🚀 Crea Clone Vocale su ElevenLabs</button>
+                <div id="clone-feedback" class="small-status-text"></div>
+              </div>
+            </details>
+          </div>
+        </div>
+
         <!-- Sezione Google Drive nelle Impostazioni -->
         <hr class="modal-divider">
         <div class="drive-settings-section">
@@ -275,6 +335,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=5"></script>
+  <script src="/static/app.js?v=6"></script>
 </body>
 </html>

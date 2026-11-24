@@ -16,7 +16,10 @@ const state = {
   langLevel: 'B1 (Intermedio)',
   langFocus: 'Conversazione Libera & Fluency',
   langVoice: 'en-US-ChristopherNeural',
-  langMic: 'en-US'
+  langMic: 'en-US',
+  ttsProvider: localStorage.getItem('tts_provider') || 'edge',
+  elevenKey: localStorage.getItem('eleven_key') || '',
+  elevenVoiceId: localStorage.getItem('eleven_voice_id') || '21m00Tcm4TlvDq8ikWAM'
 };
 
 let currentAudio = null;
@@ -162,7 +165,10 @@ async function speakText(text, isManual = false) {
     const rateStr = ratePercent >= 0 ? `+${ratePercent}%` : `${ratePercent}%`;
 
     const voiceToUse = state.mode === 'language' ? state.langVoice : state.neuralVoice;
-    const ttsUrl = `/api/tts-stream?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceToUse)}&rate=${encodeURIComponent(rateStr)}&_t=${Date.now()}`;
+    let ttsUrl = `/api/tts-stream?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceToUse)}&rate=${encodeURIComponent(rateStr)}&provider=${encodeURIComponent(state.ttsProvider)}&_t=${Date.now()}`;
+    if (state.ttsProvider === 'elevenlabs') {
+      ttsUrl += `&eleven_key=${encodeURIComponent(state.elevenKey)}&eleven_voice_id=${encodeURIComponent(state.elevenVoiceId)}`;
+    }
     currentAudio = new Audio(ttsUrl);
 
     currentAudio.onplay = () => {
@@ -752,11 +758,225 @@ langMicSelect.addEventListener('change', (e) => {
 });
 
 
+// ==========================================
+// Salvataggio Manuale con Scelta Cartella
+// ==========================================
+const btnSaveManualSummary = document.getElementById('btn-save-manual-summary');
+const btnExportTranscript = document.getElementById('btn-export-transcript');
+const manualSaveFeedback = document.getElementById('manual-save-feedback');
+
+async function saveTextToFileWithPicker(text, defaultFilename) {
+  if ('showSaveFilePicker' in window) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: defaultFilename,
+        types: [{
+          description: 'Documento di Testo / Markdown',
+          accept: { 'text/markdown': ['.md'], 'text/plain': ['.txt'] }
+        }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(text);
+      await writable.close();
+      return true;
+    } catch (err) {
+      if (err.name === 'AbortError') return false; // Utente ha premuto Annulla
+      console.warn('showSaveFilePicker non riuscito, fallback download classico', err);
+    }
+  }
+
+  // Fallback download classico per tutti i browser
+  const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = defaultFilename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  return true;
+}
+
+if (btnSaveManualSummary) {
+  btnSaveManualSummary.addEventListener('click', async () => {
+    if (state.messages.length === 0) {
+      alert('Non hai ancora svolto nessuna conversazione o lezione!');
+      return;
+    }
+    manualSaveFeedback.textContent = 'Generazione della scheda didattica in corso...';
+    btnSaveManualSummary.disabled = true;
+
+    try {
+      const res = await fetch('/api/generate-summary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: state.messages,
+          subject: state.subject,
+          api_key: state.apiKey || undefined
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail);
+
+      const timestamp = new Date().toISOString().slice(0, 10);
+      const safeSubject = state.subject.replace(/[^a-zA-Z0-9_-]/g, '_');
+      const filename = `Scheda_${safeSubject}_${timestamp}.md`;
+
+      const saved = await saveTextToFileWithPicker(data.summary, filename);
+      if (saved) {
+        manualSaveFeedback.textContent = '✅ Scheda salvata con successo nella cartella scelta!';
+        setTimeout(() => { manualSaveFeedback.textContent = ''; }, 4000);
+      } else {
+        manualSaveFeedback.textContent = 'Salvataggio annullato.';
+      }
+    } catch (err) {
+      manualSaveFeedback.textContent = '⚠️ Errore: ' + err.message;
+    } finally {
+      btnSaveManualSummary.disabled = false;
+    }
+  });
+}
+
+if (btnExportTranscript) {
+  btnExportTranscript.addEventListener('click', async () => {
+    if (state.messages.length === 0) {
+      alert('Nessun messaggio da esportare!');
+      return;
+    }
+    const lines = state.messages.map(m => `[${m.role === 'user' ? 'STUDENTE' : 'PROFESSORE'}]\n${m.content}\n`);
+    const header = `=== TRASCRIZIONE LEZIONE: ${state.subject} ===\nData: ${new Date().toLocaleString()}\n\n`;
+    const fullText = header + lines.join('\n----------------------------------------\n\n');
+
+    const timestamp = new Date().toISOString().slice(0, 10);
+    const safeSubject = state.subject.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const filename = `Trascrizione_${safeSubject}_${timestamp}.txt`;
+
+    const saved = await saveTextToFileWithPicker(fullText, filename);
+    if (saved) {
+      manualSaveFeedback.textContent = '✅ Trascrizione esportata con successo!';
+      setTimeout(() => { manualSaveFeedback.textContent = ''; }, 4000);
+    }
+  });
+}
+
+// ==========================================
+// Impostazioni & ElevenLabs
+// ==========================================
+const ttsProviderSelect = document.getElementById('tts-provider-select');
+const elevenlabsSettingsWrap = document.getElementById('elevenlabs-settings-wrap');
+const elevenKeyInput = document.getElementById('eleven-key-input');
+const elevenVoiceSelect = document.getElementById('eleven-voice-select');
+const btnRefreshElevenVoices = document.getElementById('btn-refresh-eleven-voices');
+const cloneVoiceName = document.getElementById('clone-voice-name');
+const cloneAudioFile = document.getElementById('clone-audio-file');
+const btnCloneVoice = document.getElementById('btn-clone-voice');
+const cloneFeedback = document.getElementById('clone-feedback');
+
+function updateTTSProviderUI() {
+  if (ttsProviderSelect.value === 'elevenlabs') {
+    elevenlabsSettingsWrap.style.display = 'flex';
+  } else {
+    elevenlabsSettingsWrap.style.display = 'none';
+  }
+}
+
+if (ttsProviderSelect) {
+  ttsProviderSelect.value = state.ttsProvider;
+  updateTTSProviderUI();
+  ttsProviderSelect.addEventListener('change', updateTTSProviderUI);
+}
+
+if (btnRefreshElevenVoices) {
+  btnRefreshElevenVoices.addEventListener('click', async () => {
+    const key = elevenKeyInput.value.trim() || state.elevenKey;
+    if (!key) {
+      alert('Inserisci prima la tua ElevenLabs API Key!');
+      return;
+    }
+    try {
+      const res = await fetch(`/api/elevenlabs/voices?api_key=${encodeURIComponent(key)}`);
+      const data = await res.json();
+      if (data.voices && data.voices.length > 0) {
+        elevenVoiceSelect.innerHTML = '';
+        data.voices.forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v.id;
+          opt.textContent = `${v.name} (${v.category || 'voice'})`;
+          if (v.id === state.elevenVoiceId) opt.selected = true;
+          elevenVoiceSelect.appendChild(opt);
+        });
+        alert(`Trovate ${data.voices.length} voci nel tuo account ElevenLabs!`);
+      } else {
+        alert('Nessuna voce trovata o chiave errata.');
+      }
+    } catch (e) {
+      alert('Errore caricamento voci ElevenLabs: ' + e.message);
+    }
+  });
+}
+
+if (btnCloneVoice) {
+  btnCloneVoice.addEventListener('click', async () => {
+    const key = elevenKeyInput.value.trim() || state.elevenKey;
+    if (!key) {
+      alert('Inserisci prima la tua ElevenLabs API Key per usare la clonazione vocale!');
+      return;
+    }
+    const name = cloneVoiceName.value.trim() || 'Voce Professore';
+    const file = cloneAudioFile.files[0];
+    if (!file) {
+      alert('Seleziona un file audio MP3 o WAV con la registrazione vocale da clonare!');
+      return;
+    }
+
+    cloneFeedback.textContent = 'Clonazione in corso su ElevenLabs... attendi qualche secondo';
+    btnCloneVoice.disabled = true;
+
+    try {
+      const formData = new FormData();
+      formData.append('name', name);
+      formData.append('api_key', key);
+      formData.append('file', file);
+
+      const res = await fetch('/api/elevenlabs/clone', {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail);
+
+      const newVoiceId = data.voice_id;
+      state.elevenVoiceId = newVoiceId;
+      localStorage.setItem('eleven_voice_id', newVoiceId);
+
+      const opt = document.createElement('option');
+      opt.value = newVoiceId;
+      opt.textContent = `⭐ ${name} (Clonata da file)`;
+      opt.selected = true;
+      elevenVoiceSelect.appendChild(opt);
+
+      cloneFeedback.textContent = `✅ Voce clonata con successo! Voice ID: ${newVoiceId}`;
+      alert(`Voce "${name}" clonata e impostata come voce attiva del Professore!`);
+    } catch (err) {
+      cloneFeedback.textContent = '⚠️ Errore clonazione: ' + err.message;
+    } finally {
+      btnCloneVoice.disabled = false;
+    }
+  });
+}
+
 // Impostazioni
 btnSettings.addEventListener('click', async () => {
   geminiKeyInput.value = state.apiKey;
   voiceRateInput.value = state.voiceRate;
   rateValue.textContent = `${state.voiceRate.toFixed(1)}x`;
+  
+  if (ttsProviderSelect) ttsProviderSelect.value = state.ttsProvider;
+  if (elevenKeyInput) elevenKeyInput.value = state.elevenKey;
+  updateTTSProviderUI();
+
   await checkDriveStatus();
   settingsModal.classList.add('active');
 });
@@ -780,8 +1000,21 @@ btnSaveSettings.addEventListener('click', () => {
   state.voiceRate = parseFloat(voiceRateInput.value);
   localStorage.setItem('voice_rate', state.voiceRate);
 
+  if (ttsProviderSelect) {
+    state.ttsProvider = ttsProviderSelect.value;
+    localStorage.setItem('tts_provider', state.ttsProvider);
+  }
+  if (elevenKeyInput) {
+    state.elevenKey = elevenKeyInput.value.trim();
+    localStorage.setItem('eleven_key', state.elevenKey);
+  }
+  if (elevenVoiceSelect && elevenVoiceSelect.value) {
+    state.elevenVoiceId = elevenVoiceSelect.value;
+    localStorage.setItem('eleven_voice_id', state.elevenVoiceId);
+  }
+
   settingsModal.classList.remove('active');
-  alert('Impostazioni salvate con successo!');
+  alert('Tutte le impostazioni, voci e provider sono stati salvati!');
 });
 
 // All'avvio dell'applicazione

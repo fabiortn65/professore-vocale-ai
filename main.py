@@ -50,6 +50,9 @@ class TTSRequest(BaseModel):
     text: str
     voice: Optional[str] = "it-IT-DiegoNeural"
     rate: Optional[str] = "+0%"
+    provider: Optional[str] = "edge"
+    eleven_key: Optional[str] = None
+    eleven_voice_id: Optional[str] = None
 
 def clean_text_for_speech(text: str) -> str:
     text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text)
@@ -58,11 +61,55 @@ def clean_text_for_speech(text: str) -> str:
     return text
 
 @app.get("/api/tts-stream")
-async def tts_stream_get(text: str, voice: Optional[str] = "it-IT-DiegoNeural", rate: Optional[str] = "+0%"):
+async def tts_stream_get(
+    text: str,
+    voice: Optional[str] = "it-IT-DiegoNeural",
+    rate: Optional[str] = "+0%",
+    provider: Optional[str] = "edge",
+    eleven_key: Optional[str] = None,
+    eleven_voice_id: Optional[str] = None
+):
     try:
         clean_text = clean_text_for_speech(text)
         if not clean_text:
             raise HTTPException(status_code=400, detail="Testo vuoto")
+        
+        # Provider ElevenLabs
+        if provider == "elevenlabs":
+            api_key = eleven_key or os.getenv("ELEVENLABS_API_KEY", "")
+            if not api_key:
+                raise HTTPException(status_code=400, detail="Chiave API ElevenLabs mancante.")
+            voice_id = eleven_voice_id or os.getenv("ELEVENLABS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM")
+            url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/stream"
+            headers = {
+                "xi-api-key": api_key,
+                "Content-Type": "application/json"
+            }
+            payload = {
+                "text": clean_text,
+                "model_id": "eleven_multilingual_v2",
+                "voice_settings": {
+                    "stability": 0.5,
+                    "similarity_boost": 0.8
+                }
+            }
+            import requests as sync_requests
+            res = sync_requests.post(url, headers=headers, json=payload, stream=True)
+            if res.status_code != 200:
+                raise HTTPException(status_code=res.status_code, detail=f"Errore ElevenLabs ({res.status_code}): {res.text}")
+            
+            def eleven_stream():
+                for chunk in res.iter_content(chunk_size=2048):
+                    if chunk:
+                        yield chunk
+
+            return StreamingResponse(
+                eleven_stream(),
+                media_type="audio/mpeg",
+                headers={"Accept-Ranges": "bytes"}
+            )
+
+        # Provider Predefinito: Edge-TTS
         voice_to_use = voice or "it-IT-DiegoNeural"
         communicate = edge_tts.Communicate(clean_text, voice=voice_to_use, rate=rate or "+0%")
         
@@ -81,7 +128,49 @@ async def tts_stream_get(text: str, voice: Optional[str] = "it-IT-DiegoNeural", 
 
 @app.post("/api/tts")
 async def tts_endpoint(req: TTSRequest):
-    return await tts_stream_get(req.text, req.voice, req.rate)
+    return await tts_stream_get(req.text, req.voice, req.rate, req.provider, req.eleven_key, req.eleven_voice_id)
+
+@app.get("/api/elevenlabs/voices")
+async def get_elevenlabs_voices(api_key: Optional[str] = None):
+    key = api_key or os.getenv("ELEVENLABS_API_KEY", "")
+    if not key:
+        return {"voices": []}
+    import requests as sync_requests
+    url = "https://api.elevenlabs.io/v1/voices"
+    res = sync_requests.get(url, headers={"xi-api-key": key})
+    if res.status_code == 200:
+        data = res.json()
+        voices = [{"id": v["voice_id"], "name": v["name"], "category": v.get("category", "")} for v in data.get("voices", [])]
+        return {"voices": voices}
+    return {"voices": []}
+
+@app.post("/api/elevenlabs/clone")
+async def clone_elevenlabs_voice(
+    name: str = Form(...),
+    description: Optional[str] = Form("Cloned Voice"),
+    api_key: Optional[str] = Form(None),
+    file: UploadFile = File(...)
+):
+    key = api_key or os.getenv("ELEVENLABS_API_KEY", "")
+    if not key:
+        raise HTTPException(status_code=400, detail="Chiave API ElevenLabs mancante.")
+    
+    file_bytes = await file.read()
+    import requests as sync_requests
+    url = "https://api.elevenlabs.io/v1/voices/add"
+    headers = {"xi-api-key": key}
+    files = {
+        "files": (file.filename, file_bytes, file.content_type or "audio/mpeg")
+    }
+    data = {
+        "name": name,
+        "description": description or "Cloned Voice"
+    }
+    res = sync_requests.post(url, headers=headers, data=data, files=files)
+    if res.status_code != 200:
+        raise HTTPException(status_code=res.status_code, detail=f"Errore clonazione ElevenLabs: {res.text}")
+    return res.json()
+
 
 
 
@@ -199,6 +288,22 @@ async def drive_connect():
         raise HTTPException(status_code=400, detail=str(e))
 
 
+@app.post("/api/generate-summary")
+async def generate_summary_endpoint(req: SaveDriveRequest):
+    try:
+        active_engine = tutor
+        if req.api_key:
+            active_engine = TutorEngine(api_key=req.api_key)
+        if not req.messages:
+            raise HTTPException(status_code=400, detail="Nessun messaggio presente nella sessione di studio.")
+        summary_markdown = active_engine.generate_study_summary(
+            conversation_history=req.messages,
+            subject=req.subject
+        )
+        return {"summary": summary_markdown}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 @app.post("/api/save-drive")
 async def save_drive_endpoint(req: SaveDriveRequest):
     try:
@@ -227,14 +332,19 @@ async def save_drive_endpoint(req: SaveDriveRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 # Servizio file statici e interfaccia
-app.mount("/static", StaticFiles(directory="static"), name="static")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+STATIC_DIR = os.path.join(BASE_DIR, "static")
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 @app.get("/")
 async def root():
-    return FileResponse("static/index.html")
+    return FileResponse(os.path.join(STATIC_DIR, "index.html"))
 
 if __name__ == "__main__":
     import uvicorn
+    # Cambia cartella corrente su BASE_DIR per consistenza
+    os.chdir(BASE_DIR)
     port = int(os.getenv("PORT", 8000))
     print(f"🚀 Professore Vocale AI avviato su http://localhost:{port}")
     uvicorn.run("main:app", host="0.0.0.0", port=port, reload=True)
