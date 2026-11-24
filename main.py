@@ -15,6 +15,7 @@ load_dotenv()
 
 from tutor_engine import TutorEngine
 from drive_service import GoogleDriveManager
+from projects_manager import ProjectManager
 
 app = FastAPI(
     title="Professore Vocale AI",
@@ -110,30 +111,93 @@ async def chat_endpoint(req: ChatRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/api/upload-pdf")
-async def upload_pdf(file: UploadFile = File(...)):
+class ProjectModel(BaseModel):
+    id: Optional[str] = None
+    name: str = "Nuovo Progetto"
+    subject: str = "Generale"
+    files: List[Dict[str, Any]] = []
+    messages: List[Dict[str, str]] = []
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
+@app.get("/api/projects")
+async def list_projects():
+    return {"projects": ProjectManager.list_projects()}
+
+@app.get("/api/projects/{project_id}")
+async def get_project(project_id: str):
+    p = ProjectManager.get_project(project_id)
+    if not p:
+        raise HTTPException(status_code=404, detail="Progetto non trovato")
+    return p
+
+@app.post("/api/projects")
+async def save_project(p: ProjectModel):
+    saved = ProjectManager.save_project(p.model_dump())
+    return {"status": "saved", "project": saved}
+
+@app.delete("/api/projects/{project_id}")
+async def delete_project(project_id: str):
+    success = ProjectManager.delete_project(project_id)
+    return {"status": "deleted" if success else "not_found"}
+
+@app.post("/api/upload-files")
+async def upload_files_endpoint(files: List[UploadFile] = File(...)):
+    results = []
+    for f in files:
+        fname = f.filename
+        raw_bytes = await f.read()
+        extracted_text = ""
+        pages_count = 1
+        
+        if fname.lower().endswith(".pdf"):
+            import pypdf
+            reader = pypdf.PdfReader(io.BytesIO(raw_bytes))
+            pages_count = len(reader.pages)
+            parts = []
+            for p in reader.pages:
+                pt = p.extract_text()
+                if pt:
+                    parts.append(pt)
+            extracted_text = "\n\n".join(parts)
+        else: # .txt, .md
+            try:
+                extracted_text = raw_bytes.decode("utf-8")
+            except Exception:
+                extracted_text = raw_bytes.decode("latin-1", errors="ignore")
+                
+        if extracted_text.strip():
+            results.append({
+                "filename": fname,
+                "pages": pages_count,
+                "characters": len(extracted_text),
+                "text": extracted_text
+            })
+    return {"uploaded": results}
+
+@app.get("/api/drive/status")
+async def drive_status():
+    return {
+        "has_credentials": drive_manager.has_credentials(),
+        "has_token": drive_manager.has_token(),
+        "is_configured": drive_manager.is_configured(),
+        "folder_name": "Professore Vocale AI - Appunti"
+    }
+
+@app.post("/api/drive/upload-credentials")
+async def upload_drive_credentials(file: UploadFile = File(...)):
+    content = await file.read()
+    drive_manager.save_credentials_file(content)
+    return {"status": "success", "message": "File credentials.json salvato correttamente!"}
+
+@app.post("/api/drive/connect")
+async def drive_connect():
     try:
-        import pypdf
-        content = await file.read()
-        reader = pypdf.PdfReader(io.BytesIO(content))
-        text_parts = []
-        for i, page in enumerate(reader.pages):
-            page_text = page.extract_text()
-            if page_text:
-                text_parts.append(page_text)
-
-        full_text = "\n\n".join(text_parts)
-        if not full_text.strip():
-            raise ValueError("Il PDF non contiene testo leggibile o è scansionato come sola immagine.")
-
-        return {
-            "filename": file.filename,
-            "pages": len(reader.pages),
-            "characters": len(full_text),
-            "text": full_text
-        }
+        res = drive_manager.authenticate_interactive()
+        return res
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Errore lettura PDF: {str(e)}")
+        raise HTTPException(status_code=400, detail=str(e))
+
 
 @app.post("/api/save-drive")
 async def save_drive_endpoint(req: SaveDriveRequest):

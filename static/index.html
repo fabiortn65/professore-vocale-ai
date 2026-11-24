@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Professore Vocale AI - Studio & Quiz Orale</title>
-  <link rel="stylesheet" href="/static/style.css?v=2">
+  <title>Professore Vocale AI - Studio, Feynman & Drive</title>
+  <link rel="stylesheet" href="/static/style.css?v=4">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -21,9 +21,24 @@
         </div>
       </div>
 
+      <!-- Sezione Progetti di Studio -->
+      <div class="sidebar-section project-card">
+        <label>📂 Progetto di Studio:</label>
+        <select id="project-select" class="form-select">
+          <option value="">-- Nuovo Progetto --</option>
+        </select>
+        <input type="text" id="project-name-input" placeholder="Nome progetto (es. Esame Letteratura)" value="Studio Generale">
+        <div class="project-actions-row">
+          <button class="secondary-btn action-sm" id="btn-save-project" title="Salva lo stato e i file del progetto corrente">💾 Salva</button>
+          <button class="secondary-btn action-sm" id="btn-new-project" title="Crea una nuova sessione da zero">➕ Nuovo</button>
+          <button class="secondary-btn action-sm delete-btn" id="btn-delete-project" title="Elimina questo progetto salvato">🗑️</button>
+        </div>
+        <div id="project-save-status" class="small-status-text"></div>
+      </div>
+
       <div class="sidebar-section">
         <label for="subject-input">Materia o Argomento:</label>
-        <input type="text" id="subject-input" placeholder="Es. Termodinamica, Contratti..." value="Studio Generale">
+        <input type="text" id="subject-input" placeholder="Es. Termodinamica, Contratti, Volgari..." value="Studio Generale">
       </div>
 
       <div class="sidebar-section">
@@ -46,20 +61,27 @@
         </div>
       </div>
 
+      <!-- Materiali di Supporto Multi-File -->
       <div class="sidebar-section">
-        <label>Materiale di Supporto (PDF/Dispense):</label>
+        <label>Materiali di Studio (Multi-File):</label>
         <div class="upload-box" id="upload-box">
-          <input type="file" id="pdf-input" accept="application/pdf" style="display: none;">
-          <button class="secondary-btn" onclick="document.getElementById('pdf-input').click()">
-            📄 Carica PDF Dispensa
+          <input type="file" id="files-input" accept=".pdf,.txt,.md" multiple style="display: none;">
+          <button class="secondary-btn" onclick="document.getElementById('files-input').click()">
+            📁 Aggiungi File / Dispense (PDF o Testo)
           </button>
-          <div id="material-status" class="material-status">Nessun file caricato</div>
+          <div id="files-list" class="files-list-container">
+            <div class="empty-files-hint">Nessun file caricato. Puoi caricare più PDF o appunti insieme.</div>
+          </div>
+          <button class="primary-btn lecture-start-btn" id="btn-start-lecture" style="display: none;">
+            🚀 Inizia Spiegazione Logica
+          </button>
         </div>
       </div>
 
+      <!-- Card Google Drive -->
       <div class="sidebar-section action-card">
         <h3>☁️ Cloud Google Drive</h3>
-        <p class="small-text">Salva un riassunto strutturato con punti deboli e domande di ripasso.</p>
+        <p class="small-text">Salva un riassunto strutturato con concetti compresi, punti deboli e ripasso.</p>
         <button class="primary-btn pulse-on-hover" id="btn-save-drive">
           Salva Scheda su Drive
         </button>
@@ -67,7 +89,7 @@
       </div>
 
       <div class="sidebar-footer">
-        <button class="icon-text-btn" id="btn-settings">⚙️ Impostazioni Audio & API</button>
+        <button class="icon-text-btn" id="btn-settings">⚙️ Impostazioni Audio, API & Drive</button>
       </div>
     </aside>
 
@@ -107,7 +129,7 @@
         <div class="message-bubble professor welcome-bubble">
           <div class="msg-author">Professore</div>
           <div class="msg-content">
-            Benvenuto! Sono il tuo tutor vocale. Scegli l'argomento e spiegami o chiedimi qualunque cosa. Dopo la spiegazione, ti chiederò di ripetere a parole tue per verificare che il concetto sia davvero fissato. Premi il tasto del microfono e parla liberamente!
+            Benvenuto! Sono il tuo tutor vocale. Carica uno o più file PDF o appunti nella colonna a sinistra: organizzerò i tuoi materiali in una scaletta logica, spiegando un concetto per volta e chiedendoti di ripeterlo a voce per verificare che sia davvero chiaro. Premi il microfono o clicca su Inizia Spiegazione!
           </div>
           <div class="msg-actions">
             <button class="speak-msg-btn" id="btn-welcome-speak" title="Ascolta">🔊 Ascolta</button>
@@ -151,7 +173,7 @@
         </div>
 
         <div class="form-group">
-          <label for="voice-select">Voce Italiana per il Professore:</label>
+          <label for="voice-select">Voce Neurale del Professore:</label>
           <select id="voice-select"></select>
         </div>
 
@@ -160,6 +182,43 @@
           <input type="range" id="voice-rate" min="0.7" max="1.3" step="0.05" value="1.0">
           <span id="rate-value">1.0x</span>
         </div>
+
+        <!-- Sezione Google Drive nelle Impostazioni -->
+        <hr class="modal-divider">
+        <div class="drive-settings-section">
+          <h4>☁️ Configurazione Google Drive</h4>
+          <p class="small-text">Per sincronizzare automaticamente le schede di studio e i resoconti sulla tua cartella Google Drive.</p>
+          
+          <div class="drive-status-badge" id="drive-modal-status">
+            Stato: Controllo in corso...
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label>1. Carica il file <code>credentials.json</code>:</label>
+            <input type="file" id="credentials-file-input" accept=".json">
+            <button class="secondary-btn action-sm" id="btn-upload-credentials" style="margin-top: 6px;">
+              📤 Salva credenziali sul server
+            </button>
+            <div id="credentials-upload-feedback" class="small-status-text"></div>
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label>2. Autenticazione account Google:</label>
+            <button class="primary-btn action-sm" id="btn-connect-drive-oauth">
+              🔑 Connetti Google Drive (Apri Login)
+            </button>
+            <div id="oauth-connect-feedback" class="small-status-text"></div>
+          </div>
+
+          <details class="drive-guide-accordion">
+            <summary>📖 Come ottenere credentials.json da Google (Guida in 3 passi)</summary>
+            <ol class="drive-steps-list">
+              <li>Vai su <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a> e crea un progetto.</li>
+              <li>Vai in <strong>API e Servizi &gt; Libreria</strong>, cerca <strong>Google Drive API</strong> e clicca su <strong>Abilita</strong>.</li>
+              <li>Vai in <strong>Credenziali &gt; Crea credenziali &gt; ID client OAuth</strong>, scegli <em>Applicazione Desktop</em>, clicca Crea e scarica il file JSON (rinominalo <code>credentials.json</code> e caricalo qui sopra).</li>
+            </ol>
+          </details>
+        </div>
       </div>
       <div class="modal-footer">
         <button class="primary-btn" id="btn-save-settings">Salva Modifiche</button>
@@ -167,6 +226,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=3"></script>
+  <script src="/static/app.js?v=4"></script>
 </body>
 </html>

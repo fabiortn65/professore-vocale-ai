@@ -1,7 +1,10 @@
 // Stato globale applicazione
 const state = {
+  currentProjectId: null,
+  projectName: 'Studio Generale',
   mode: 'study', // 'study' oppure 'quiz'
   subject: 'Studio Generale',
+  uploadedFiles: [], // array di { filename, pages, characters, text }
   studyMaterial: '',
   messages: [],
   isRecording: false,
@@ -14,7 +17,7 @@ const state = {
 
 let currentAudio = null;
 
-// Elementi DOM
+// Elementi DOM Principali
 const chatContainer = document.getElementById('chat-container');
 const btnMic = document.getElementById('btn-mic');
 const micHint = document.getElementById('mic-hint');
@@ -27,13 +30,24 @@ const subjectInput = document.getElementById('subject-input');
 const modeStudy = document.getElementById('mode-study');
 const modeQuiz = document.getElementById('mode-quiz');
 const currentModeTitle = document.getElementById('current-mode-title');
-const pdfInput = document.getElementById('pdf-input');
-const materialStatus = document.getElementById('material-status');
 const btnSaveDrive = document.getElementById('btn-save-drive');
 const driveFeedback = document.getElementById('drive-feedback');
 const autoSpeakToggle = document.getElementById('auto-speak-toggle');
 
-// Modal Impostazioni
+// Elementi Progetti
+const projectSelect = document.getElementById('project-select');
+const projectNameInput = document.getElementById('project-name-input');
+const btnSaveProject = document.getElementById('btn-save-project');
+const btnNewProject = document.getElementById('btn-new-project');
+const btnDeleteProject = document.getElementById('btn-delete-project');
+const projectSaveStatus = document.getElementById('project-save-status');
+
+// Elementi Multi-File
+const filesInput = document.getElementById('files-input');
+const filesList = document.getElementById('files-list');
+const btnStartLecture = document.getElementById('btn-start-lecture');
+
+// Modal Impostazioni & Drive
 const settingsModal = document.getElementById('settings-modal');
 const btnSettings = document.getElementById('btn-settings');
 const btnCloseModal = document.getElementById('btn-close-modal');
@@ -42,6 +56,13 @@ const voiceSelect = document.getElementById('voice-select');
 const voiceRateInput = document.getElementById('voice-rate');
 const rateValue = document.getElementById('rate-value');
 const btnSaveSettings = document.getElementById('btn-save-settings');
+
+const driveModalStatus = document.getElementById('drive-modal-status');
+const credentialsFileInput = document.getElementById('credentials-file-input');
+const btnUploadCredentials = document.getElementById('btn-upload-credentials');
+const credentialsUploadFeedback = document.getElementById('credentials-upload-feedback');
+const btnConnectDriveOAuth = document.getElementById('btn-connect-drive-oauth');
+const oauthConnectFeedback = document.getElementById('oauth-connect-feedback');
 
 // Inizializzazione Riconoscimento Vocale (STT)
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -81,15 +102,9 @@ if (SpeechRecognition) {
 }
 
 function startRecording() {
-  if (state.isSpeaking) {
-    stopSpeaking();
-  }
+  if (state.isSpeaking) stopSpeaking();
   if (recognition) {
-    try {
-      recognition.start();
-    } catch (e) {
-      console.log('Recognition già avviato', e);
-    }
+    try { recognition.start(); } catch (e) {}
   }
 }
 
@@ -136,7 +151,6 @@ async function speakText(text, isManual = false) {
     const ratePercent = Math.round((state.voiceRate - 1.0) * 100);
     const rateStr = ratePercent >= 0 ? `+${ratePercent}%` : `${ratePercent}%`;
 
-    // Streaming diretto: il browser riproduce subito i primi frame audio senza attendere il download completo
     const ttsUrl = `/api/tts-stream?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(state.neuralVoice)}&rate=${encodeURIComponent(rateStr)}&_t=${Date.now()}`;
     currentAudio = new Audio(ttsUrl);
 
@@ -192,8 +206,7 @@ function stopSpeaking() {
   voiceStateLabel.textContent = 'Pronto per la tua risposta o domanda';
 }
 
-
-// Gestione invio messaggi e chat
+// Gestione Messaggi e Invio
 async function sendMessage(content) {
   if (!content || !content.trim()) return;
 
@@ -228,6 +241,11 @@ async function sendMessage(content) {
 
     if (state.autoSpeak) {
       speakText(reply);
+    }
+
+    // Auto-salva lo stato del progetto in background se è un progetto esistente
+    if (state.currentProjectId) {
+      saveProjectSilently();
     }
 
   } catch (err) {
@@ -278,76 +296,326 @@ if (btnWelcomeSpeak) {
   });
 }
 
-
-// Event Listeners
-btnMic.addEventListener('click', () => {
-  if (state.isRecording) {
-    if (recognition) recognition.stop();
-    stopRecording();
-  } else {
-    startRecording();
-  }
-});
-
-btnSend.addEventListener('click', () => sendMessage(textInput.value));
-textInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') sendMessage(textInput.value);
-});
-
-btnStopAudio.addEventListener('click', stopSpeaking);
-
-autoSpeakToggle.addEventListener('change', (e) => {
-  state.autoSpeak = e.target.checked;
-  if (!state.autoSpeak) stopSpeaking();
-});
-
-subjectInput.addEventListener('change', (e) => {
-  state.subject = e.target.value.trim() || 'Studio Generale';
-});
-
-// Selezione Modalità
-modeStudy.addEventListener('click', () => {
-  state.mode = 'study';
-  modeStudy.classList.add('active');
-  modeQuiz.classList.remove('active');
-  currentModeTitle.textContent = 'Modalità Spiegazione & Tecnica di Feynman';
-  appendMessage('professor', `Perfetto! Siamo in modalità Feynman su "${state.subject}". Di cosa vuoi che ti parli?`);
-});
-
-modeQuiz.addEventListener('click', () => {
-  state.mode = 'quiz';
-  modeQuiz.classList.add('active');
-  modeStudy.classList.remove('active');
-  currentModeTitle.textContent = 'Modalità Interrogazione & Quiz Orale';
-  appendMessage('professor', `Modalità esame orale attivata su "${state.subject}"! Sei pronto per la prima domanda? Dimmi "Inizia" a voce o con un messaggio.`);
-});
-
-// Caricamento PDF Dispensa
-pdfInput.addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
+// Gestione File Multipli
+filesInput.addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files);
+  if (!files || files.length === 0) return;
 
   const formData = new FormData();
-  formData.append('file', file);
-  materialStatus.textContent = 'Caricamento ed estrazione testo...';
+  files.forEach(f => formData.append('files', f));
+
+  voiceStateLabel.textContent = 'Caricamento ed estrazione testi in corso...';
 
   try {
-    const res = await fetch('/api/upload-pdf', {
+    const res = await fetch('/api/upload-files', {
       method: 'POST',
       body: formData
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail);
 
-    state.studyMaterial = data.text;
-    materialStatus.textContent = `Caricato: ${data.filename} (${data.pages} pag., ${data.characters} car.)`;
-    appendMessage('professor', `Ho analizzato la dispensa "${data.filename}". Ora posso spiegarti e farti domande orali basate direttamente su queste note!`);
+    data.uploaded.forEach(item => {
+      // Evita duplicati per nome
+      if (!state.uploadedFiles.some(f => f.filename === item.filename)) {
+        state.uploadedFiles.push(item);
+      }
+    });
+
+    updateCombinedStudyMaterial();
+    renderFilesList();
+
+    appendMessage('professor', `Ho aggiunto ${data.uploaded.length} file ai tuoi materiali di studio. Quando sei pronto, clicca sul pulsante "Inizia Spiegazione Logica" e cominceremo a sviscerare i concetti passo dopo passo!`);
+
   } catch (err) {
-    materialStatus.textContent = `Errore caricamento: ${err.message}`;
+    alert(`Errore nel caricamento dei file: ${err.message}`);
+  } finally {
+    filesInput.value = '';
   }
 });
 
-// Salvataggio su Google Drive
+function updateCombinedStudyMaterial() {
+  if (state.uploadedFiles.length === 0) {
+    state.studyMaterial = '';
+    return;
+  }
+  const parts = state.uploadedFiles.map((f, i) => {
+    return `=== DOCUMENTO ${i+1}: ${f.filename} (${f.pages} pag.) ===\n${f.text}`;
+  });
+  state.studyMaterial = parts.join('\n\n');
+}
+
+function renderFilesList() {
+  filesList.innerHTML = '';
+  if (state.uploadedFiles.length === 0) {
+    filesList.innerHTML = '<div class="empty-files-hint">Nessun file caricato. Puoi caricare più PDF o appunti insieme.</div>';
+    btnStartLecture.style.display = 'none';
+    return;
+  }
+
+  btnStartLecture.style.display = 'block';
+
+  state.uploadedFiles.forEach((file, index) => {
+    const chip = document.createElement('div');
+    chip.className = 'file-chip';
+
+    const info = document.createElement('div');
+    info.className = 'file-chip-info';
+
+    const title = document.createElement('span');
+    title.className = 'file-chip-title';
+    title.textContent = file.filename;
+
+    const sub = document.createElement('span');
+    sub.className = 'file-chip-sub';
+    sub.textContent = `${file.pages} pag. • ${(file.characters/1000).toFixed(1)}k caratteri`;
+
+    info.appendChild(title);
+    info.appendChild(sub);
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'file-chip-del';
+    delBtn.innerHTML = '&times;';
+    delBtn.title = 'Rimuovi file';
+    delBtn.onclick = (e) => {
+      e.stopPropagation();
+      state.uploadedFiles.splice(index, 1);
+      updateCombinedStudyMaterial();
+      renderFilesList();
+    };
+
+    chip.appendChild(info);
+    chip.appendChild(delBtn);
+    filesList.appendChild(chip);
+  });
+}
+
+// Pulsante "Inizia Spiegazione Logica dei Materiali"
+btnStartLecture.addEventListener('click', () => {
+  if (state.uploadedFiles.length === 0) {
+    alert('Carica prima uno o più file PDF o appunti!');
+    return;
+  }
+  state.mode = 'study';
+  modeStudy.classList.add('active');
+  modeQuiz.classList.remove('active');
+  currentModeTitle.textContent = 'Modalità Spiegazione & Tecnica di Feynman';
+
+  const fileNames = state.uploadedFiles.map(f => f.filename).join(', ');
+  const prompt = `Ho caricato i seguenti materiali di studio: ${fileNames}. 
+Ti chiedo di strutturare tutto il contenuto con logica e metodo sequenziale. 
+Annuncia brevemente all'inizio come hai organizzato il percorso di studio, poi spiegami SUBITO il primo concetto fondamentale in modo chiaro e incisivo.
+Al termine della spiegazione, fermati e fammi una o due domande mirate, chiedendomi di rispiegartelo a parole mie per verificare se ho capito prima di passare oltre!`;
+
+  sendMessage(prompt);
+});
+
+// Gestione Progetti di Studio (Salvataggio & Ricaricamento)
+async function fetchProjects() {
+  try {
+    const res = await fetch('/api/projects');
+    const data = await res.json();
+    projectSelect.innerHTML = '<option value="">-- Nuovo Progetto --</option>';
+    data.projects.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = `${p.name} (${p.subject})`;
+      if (p.id === state.currentProjectId) opt.selected = true;
+      projectSelect.appendChild(opt);
+    });
+  } catch (e) {
+    console.error('Errore recupero progetti', e);
+  }
+}
+
+async function loadProject(projectId) {
+  if (!projectId) {
+    resetToNewProject();
+    return;
+  }
+  try {
+    const res = await fetch(`/api/projects/${projectId}`);
+    if (!res.ok) throw new Error('Progetto non trovato');
+    const p = await res.json();
+
+    state.currentProjectId = p.id;
+    state.projectName = p.name;
+    state.subject = p.subject || 'Studio Generale';
+    state.uploadedFiles = p.files || [];
+    state.messages = p.messages || [];
+
+    projectNameInput.value = state.projectName;
+    subjectInput.value = state.subject;
+
+    updateCombinedStudyMaterial();
+    renderFilesList();
+
+    // Ricarica la cronologia messaggi nella chat
+    chatContainer.innerHTML = '';
+    if (state.messages.length === 0) {
+      appendMessage('professor', `Bentornato nel progetto "${state.projectName}". I materiali sono pronti. Vuoi iniziare la spiegazione o fare un quiz?`);
+    } else {
+      state.messages.forEach(m => {
+        appendMessage(m.role === 'user' ? 'user' : 'professor', m.content);
+      });
+    }
+
+    projectSaveStatus.textContent = `Caricato: ${state.projectName}`;
+    setTimeout(() => { projectSaveStatus.textContent = ''; }, 3000);
+
+  } catch (err) {
+    alert(`Errore nel caricamento del progetto: ${err.message}`);
+  }
+}
+
+async function saveCurrentProject() {
+  const name = projectNameInput.value.trim() || 'Progetto Studio';
+  state.projectName = name;
+  state.subject = subjectInput.value.trim() || 'Generale';
+
+  projectSaveStatus.textContent = 'Salvataggio progetto...';
+
+  try {
+    const payload = {
+      id: state.currentProjectId,
+      name: state.projectName,
+      subject: state.subject,
+      files: state.uploadedFiles,
+      messages: state.messages
+    };
+
+    const res = await fetch('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail);
+
+    state.currentProjectId = data.project.id;
+    await fetchProjects();
+    projectSelect.value = state.currentProjectId;
+    projectSaveStatus.textContent = '✅ Progetto salvato!';
+    setTimeout(() => { projectSaveStatus.textContent = ''; }, 3000);
+
+  } catch (err) {
+    projectSaveStatus.textContent = `⚠️ Errore salvataggio: ${err.message}`;
+  }
+}
+
+async function saveProjectSilently() {
+  try {
+    await fetch('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: state.currentProjectId,
+        name: state.projectName,
+        subject: state.subject,
+        files: state.uploadedFiles,
+        messages: state.messages
+      })
+    });
+  } catch (e) {}
+}
+
+function resetToNewProject() {
+  state.currentProjectId = null;
+  state.projectName = 'Nuovo Studio';
+  state.subject = 'Studio Generale';
+  state.uploadedFiles = [];
+  state.studyMaterial = '';
+  state.messages = [];
+
+  projectNameInput.value = '';
+  subjectInput.value = 'Studio Generale';
+  projectSelect.value = '';
+
+  renderFilesList();
+  chatContainer.innerHTML = '';
+  appendMessage('professor', 'Nuovo progetto creato. Carica i file delle lezioni o scrivi l\'argomento per cominciare!');
+  projectSaveStatus.textContent = 'Nuova sessione pronta';
+  setTimeout(() => { projectSaveStatus.textContent = ''; }, 3000);
+}
+
+async function deleteCurrentProject() {
+  if (!state.currentProjectId) {
+    alert('Nessun progetto salvato selezionato da eliminare.');
+    return;
+  }
+  if (!confirm(`Sei sicuro di voler eliminare il progetto "${state.projectName}"?`)) return;
+
+  try {
+    await fetch(`/api/projects/${state.currentProjectId}`, { method: 'DELETE' });
+    resetToNewProject();
+    await fetchProjects();
+    alert('Progetto eliminato.');
+  } catch (e) {
+    alert('Errore eliminazione: ' + e.message);
+  }
+}
+
+projectSelect.addEventListener('change', (e) => loadProject(e.target.value));
+btnSaveProject.addEventListener('click', saveCurrentProject);
+btnNewProject.addEventListener('click', resetToNewProject);
+btnDeleteProject.addEventListener('click', deleteCurrentProject);
+
+// Google Drive Integration & Settings
+async function checkDriveStatus() {
+  try {
+    const res = await fetch('/api/drive/status');
+    const data = await res.json();
+    if (data.has_token) {
+      driveModalStatus.textContent = '✅ Connesso a Google Drive (Token attivo)';
+      driveModalStatus.className = 'drive-status-badge connected';
+      driveFeedback.innerHTML = '✅ Google Drive collegato';
+    } else if (data.has_credentials) {
+      driveModalStatus.textContent = '⚠️ credentials.json presente. Clicca su "Connetti Google Drive" per autorizzare.';
+      driveModalStatus.className = 'drive-status-badge';
+    } else {
+      driveModalStatus.textContent = '❌ Nessun file credentials.json caricato.';
+      driveModalStatus.className = 'drive-status-badge';
+    }
+  } catch (e) {
+    driveModalStatus.textContent = 'Errore verifica stato Google Drive';
+  }
+}
+
+btnUploadCredentials.addEventListener('click', async () => {
+  const file = credentialsFileInput.files[0];
+  if (!file) {
+    alert('Seleziona prima il file JSON scaricato da Google Cloud Console!');
+    return;
+  }
+  const formData = new FormData();
+  formData.append('file', file);
+  credentialsUploadFeedback.textContent = 'Caricamento in corso...';
+
+  try {
+    const res = await fetch('/api/drive/upload-credentials', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail);
+    credentialsUploadFeedback.textContent = '✅ ' + data.message;
+    await checkDriveStatus();
+  } catch (err) {
+    credentialsUploadFeedback.textContent = '⚠️ ' + err.message;
+  }
+});
+
+btnConnectDriveOAuth.addEventListener('click', async () => {
+  oauthConnectFeedback.textContent = 'Apertura schermata di autorizzazione Google nel browser...';
+  try {
+    const res = await fetch('/api/drive/connect', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail);
+    oauthConnectFeedback.textContent = '✅ ' + data.message;
+    await checkDriveStatus();
+  } catch (err) {
+    oauthConnectFeedback.textContent = '⚠️ ' + err.message;
+  }
+});
+
+// Salvataggio Scheda su Drive dalla Sidebar
 btnSaveDrive.addEventListener('click', async () => {
   if (state.messages.length === 0) {
     alert('Fai prima una sessione di studio o quiz prima di salvare la scheda!');
@@ -377,7 +645,7 @@ btnSaveDrive.addEventListener('click', async () => {
       driveFeedback.textContent = `✅ ${data.message}`;
     }
 
-    appendMessage('professor', `📄 Ho generato e salvato la scheda di studio della sessione! Punti deboli ed errori sono stati catalogati per il tuo prossimo ripasso.`);
+    appendMessage('professor', `📄 Ho generato e salvato la scheda di studio! Trovi i concetti consolidati, i punti deboli e le domande di ripasso spaziato.`);
 
   } catch (err) {
     driveFeedback.textContent = `⚠️ Errore salvataggio: ${err.message}`;
@@ -386,11 +654,55 @@ btnSaveDrive.addEventListener('click', async () => {
   }
 });
 
+// Event Listeners Base
+btnMic.addEventListener('click', () => {
+  if (state.isRecording) {
+    if (recognition) recognition.stop();
+    stopRecording();
+  } else {
+    startRecording();
+  }
+});
+
+btnSend.addEventListener('click', () => sendMessage(textInput.value));
+textInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendMessage(textInput.value);
+});
+
+btnStopAudio.addEventListener('click', stopSpeaking);
+
+autoSpeakToggle.addEventListener('change', (e) => {
+  state.autoSpeak = e.target.checked;
+  if (!state.autoSpeak) stopSpeaking();
+});
+
+subjectInput.addEventListener('change', (e) => {
+  state.subject = e.target.value.trim() || 'Studio Generale';
+});
+
+// Modalità
+modeStudy.addEventListener('click', () => {
+  state.mode = 'study';
+  modeStudy.classList.add('active');
+  modeQuiz.classList.remove('active');
+  currentModeTitle.textContent = 'Modalità Spiegazione & Tecnica di Feynman';
+  appendMessage('professor', `Perfetto! Siamo in modalità Spiegazione sequenziale su "${state.subject}". Di cosa vuoi che ti parli, oppure clicca su Inizia Spiegazione!`);
+});
+
+modeQuiz.addEventListener('click', () => {
+  state.mode = 'quiz';
+  modeQuiz.classList.add('active');
+  modeStudy.classList.remove('active');
+  currentModeTitle.textContent = 'Modalità Interrogazione & Quiz Orale';
+  appendMessage('professor', `Modalità esame orale attivata su "${state.subject}"! Sei pronto per la prima domanda? Dimmi "Inizia" a voce o con un messaggio.`);
+});
+
 // Impostazioni
-btnSettings.addEventListener('click', () => {
+btnSettings.addEventListener('click', async () => {
   geminiKeyInput.value = state.apiKey;
   voiceRateInput.value = state.voiceRate;
   rateValue.textContent = `${state.voiceRate.toFixed(1)}x`;
+  await checkDriveStatus();
   settingsModal.classList.add('active');
 });
 
@@ -414,5 +726,9 @@ btnSaveSettings.addEventListener('click', () => {
   localStorage.setItem('voice_rate', state.voiceRate);
 
   settingsModal.classList.remove('active');
-  alert('Impostazioni e voce salvate con successo!');
+  alert('Impostazioni salvate con successo!');
 });
+
+// All'avvio dell'applicazione
+fetchProjects();
+checkDriveStatus();

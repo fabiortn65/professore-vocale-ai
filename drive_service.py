@@ -13,9 +13,33 @@ class GoogleDriveManager:
         self.local_backup_dir = "saved_notes"
         os.makedirs(self.local_backup_dir, exist_ok=True)
 
+    def has_credentials(self) -> bool:
+        return os.path.exists(self.credentials_path)
+
+    def has_token(self) -> bool:
+        return os.path.exists(self.token_path)
+
     def is_configured(self) -> bool:
         """Verifica se i file di credenziali o token esistono."""
-        return os.path.exists(self.credentials_path) or os.path.exists(self.token_path)
+        return self.has_token() or self.has_credentials()
+
+    def save_credentials_file(self, content_bytes: bytes) -> bool:
+        with open(self.credentials_path, "wb") as f:
+            f.write(content_bytes)
+        return True
+
+    def authenticate_interactive(self) -> Dict[str, Any]:
+        """Avvia il flusso di login OAuth per Google Drive nel browser."""
+        if not os.path.exists(self.credentials_path):
+            raise FileNotFoundError("Prima di collegare Google Drive devi caricare il file 'credentials.json'.")
+        
+        from google_auth_oauthlib.flow import InstalledAppFlow
+        flow = InstalledAppFlow.from_client_secrets_file(self.credentials_path, SCOPES)
+        creds = flow.run_local_server(port=0)
+        with open(self.token_path, 'w') as token_file:
+            token_file.write(creds.to_json())
+        return {"status": "authenticated", "message": "Google Drive collegato con successo!"}
+
 
     def _get_service(self):
         from google.oauth2.credentials import Credentials

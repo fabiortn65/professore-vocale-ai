@@ -621,3 +621,164 @@ body {
   font-size: 0.75rem;
   color: var(--text-muted);
 }
+
+/* Project Section & Actions */
+.project-card {
+  background: #111e33;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.project-actions-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.action-sm {
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  border-radius: 8px;
+}
+
+.delete-btn:hover {
+  background: #ef4444;
+  color: #fff;
+  border-color: #ef4444;
+}
+
+.small-status-text {
+  font-size: 0.74rem;
+  color: var(--accent-cyan);
+  min-height: 14px;
+  font-family: var(--font-mono);
+}
+
+/* Multi-File List */
+.files-list-container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  max-height: 140px;
+  overflow-y: auto;
+}
+
+.empty-files-hint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-style: italic;
+  padding: 4px 2px;
+}
+
+.file-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #0f172a;
+  border: 1px solid var(--border-color);
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+}
+
+.file-chip-info {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-chip-title {
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.file-chip-sub {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.file-chip-del {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 0.9rem;
+}
+
+.file-chip-del:hover {
+  color: #ef4444;
+}
+
+.lecture-start-btn {
+  margin-top: 10px;
+  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+  font-size: 0.88rem;
+  padding: 10px;
+}
+
+/* Modal Divider & Drive Settings */
+.modal-divider {
+  border: none;
+  border-top: 1px solid var(--border-color);
+  margin: 10px 0;
+}
+
+.drive-settings-section h4 {
+  font-size: 0.95rem;
+  margin-bottom: 4px;
+  color: var(--text-main);
+}
+
+.drive-status-badge {
+  background: #0f172a;
+  border: 1px solid var(--border-color);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  margin-top: 6px;
+  font-family: var(--font-mono);
+}
+
+.drive-status-badge.connected {
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+}
+
+.drive-guide-accordion {
+  margin-top: 12px;
+  font-size: 0.8rem;
+  background: #0f172a;
+  border: 1px solid var(--border-color);
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+
+.drive-guide-accordion summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent-cyan);
+}
+
+.drive-steps-list {
+  margin-top: 8px;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.drive-steps-list a {
+  color: var(--accent-blue);
+}
+
