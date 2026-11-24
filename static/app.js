@@ -24,6 +24,8 @@ const state = {
 };
 
 let currentAudio = null;
+let audioPlayToken = 0;
+let isSendingMessage = false;
 
 // Elementi DOM Principali
 const chatContainer = document.getElementById('chat-container');
@@ -196,11 +198,61 @@ function loadVoices() {
 }
 loadVoices();
 
+function stopSpeaking() {
+  audioPlayToken++; // Invalida immediatamente qualsiasi audio precedente in riproduzione o in caricamento
+  if (currentAudio) {
+    try {
+      currentAudio.onplay = null;
+      currentAudio.onended = null;
+      currentAudio.onerror = null;
+      currentAudio.pause();
+      currentAudio.src = '';
+      currentAudio.load();
+    } catch (e) {}
+    currentAudio = null;
+  }
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch (e) {}
+  }
+  state.isSpeaking = false;
+  visualizer.classList.remove('speaking');
+  voiceStateLabel.textContent = 'Pronto per la tua risposta o domanda';
+}
+
+function fallbackSpeech(text, token) {
+  // Se questo token non è più l'ultimo audio autorizzato, annulla
+  if (token && token !== audioPlayToken) return;
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = state.mode === 'language' ? state.langMic : 'it-IT';
+      utterance.rate = state.voiceRate;
+      utterance.onend = () => {
+        if (!token || token === audioPlayToken) stopSpeaking();
+      };
+      utterance.onerror = () => {
+        if (!token || token === audioPlayToken) stopSpeaking();
+      };
+      window.speechSynthesis.speak(utterance);
+    } catch (e) {
+      stopSpeaking();
+    }
+  } else {
+    stopSpeaking();
+  }
+}
+
 async function speakText(text, isManual = false) {
   if (!text) return;
   if (!isManual && !state.autoSpeak) return;
 
+  // Interrompi categoricamente qualsiasi audio o sintesi precedente
   stopSpeaking();
+  const myToken = ++audioPlayToken;
+
   state.isSpeaking = true;
   visualizer.classList.add('speaking');
   voiceStateLabel.textContent = '🔊 Il Professore sta per parlare...';
@@ -216,64 +268,65 @@ async function speakText(text, isManual = false) {
     } else if (state.ttsProvider === 'free_clone') {
       ttsUrl += `&custom_voice_id=${encodeURIComponent(state.customVoiceId)}`;
     }
-    currentAudio = new Audio(ttsUrl);
 
-    currentAudio.onplay = () => {
+    const audio = new Audio(ttsUrl);
+    currentAudio = audio;
+
+    audio.onplay = () => {
+      // Se nel frattempo è partita un'altra voce o è stato premuto stop, blocca subito
+      if (myToken !== audioPlayToken) {
+        audio.pause();
+        return;
+      }
       state.isSpeaking = true;
       visualizer.classList.add('speaking');
       voiceStateLabel.textContent = '🔊 Il Professore sta spiegando...';
     };
 
-    currentAudio.onended = () => {
-      stopSpeaking();
+    audio.onended = () => {
+      if (myToken === audioPlayToken) {
+        stopSpeaking();
+      }
     };
 
-    currentAudio.onerror = (e) => {
-      console.warn('Errore streaming audio, fallback su sintesi locale:', e);
-      fallbackSpeech(text);
+    audio.onerror = (e) => {
+      if (myToken !== audioPlayToken) return;
+      console.warn('Errore streaming audio neurale, fallback su sintesi browser:', e);
+      fallbackSpeech(text, myToken);
     };
 
-    await currentAudio.play();
+    await audio.play();
 
   } catch (err) {
+    if (myToken !== audioPlayToken) return;
+    // Se la riproduzione è stata interrotta da un nuovo caricamento o da stop, NON lanciare il fallback!
+    if (err && (err.name === 'AbortError' || err.message?.includes('interrupted'))) {
+      return;
+    }
     console.warn('Fallback immediato:', err);
-    fallbackSpeech(text);
+    fallbackSpeech(text, myToken);
   }
-}
-
-function fallbackSpeech(text) {
-  if ('speechSynthesis' in window) {
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'it-IT';
-    utterance.rate = state.voiceRate;
-    utterance.onend = stopSpeaking;
-    utterance.onerror = stopSpeaking;
-    window.speechSynthesis.speak(utterance);
-  } else {
-    stopSpeaking();
-  }
-}
-
-function stopSpeaking() {
-  if (currentAudio) {
-    try {
-      currentAudio.pause();
-      currentAudio.currentTime = 0;
-    } catch (e) {}
-    currentAudio = null;
-  }
-  if ('speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
-  }
-  state.isSpeaking = false;
-  visualizer.classList.remove('speaking');
-  voiceStateLabel.textContent = 'Pronto per la tua risposta o domanda';
 }
 
 // Gestione Messaggi e Invio
 async function sendMessage(content) {
   if (!content || !content.trim()) return;
+  if (isSendingMessage) return; // Evita richieste concorrenti che causerebbero risposte e voci sovrapposte
 
+  // Cancella qualsiasi timer di silenzio attivo
+  if (silenceTimeout) {
+    clearTimeout(silenceTimeout);
+    silenceTimeout = null;
+  }
+  if (state.isRecording) {
+    state.isRecording = false;
+    if (recognition) {
+      try { recognition.stop(); } catch (e) {}
+    }
+    stopRecording();
+  }
+
+  isSendingMessage = true;
   const userText = content.trim();
   textInput.value = '';
   appendMessage('user', userText);
@@ -321,6 +374,8 @@ async function sendMessage(content) {
     console.error(err);
     appendMessage('professor', `⚠️ Si è verificato un errore: ${err.message}`);
     voiceStateLabel.textContent = 'Errore durante la risposta';
+  } finally {
+    isSendingMessage = false;
   }
 }
 
@@ -790,9 +845,15 @@ btnMic.addEventListener('click', () => {
   }
 });
 
-btnSend.addEventListener('click', () => sendMessage(textInput.value));
+btnSend.addEventListener('click', () => {
+  if (silenceTimeout) clearTimeout(silenceTimeout);
+  sendMessage(textInput.value);
+});
 textInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') sendMessage(textInput.value);
+  if (e.key === 'Enter') {
+    if (silenceTimeout) clearTimeout(silenceTimeout);
+    sendMessage(textInput.value);
+  }
 });
 
 btnStopAudio.addEventListener('click', stopSpeaking);
