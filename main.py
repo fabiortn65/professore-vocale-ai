@@ -41,6 +41,7 @@ class ChatRequest(BaseModel):
     study_material: Optional[str] = ""
     subject: Optional[str] = "Generale"
     api_key: Optional[str] = None
+    personality: Optional[str] = "barbero"
 
 class SaveDriveRequest(BaseModel):
     messages: List[Dict[str, str]]
@@ -51,14 +52,82 @@ class TTSRequest(BaseModel):
     text: str
     voice: Optional[str] = "it-IT-DiegoNeural"
     rate: Optional[str] = "+0%"
+    pitch: Optional[str] = "-3Hz"
     provider: Optional[str] = "edge"
     eleven_key: Optional[str] = None
     eleven_voice_id: Optional[str] = None
     custom_voice_id: Optional[str] = None
 
+ROMAN_CENTURIES = {
+    'I': 'primo', 'II': 'secondo', 'III': 'terzo', 'IV': 'quarto', 'V': 'quinto',
+    'VI': 'sesto', 'VII': 'settimo', 'VIII': 'ottavo', 'IX': 'nono', 'X': 'decimo',
+    'XI': 'undicesimo', 'XII': 'dodicesimo', 'XIII': 'tredicesimo', 'XIV': 'quattordicesimo',
+    'XV': 'quindicesimo', 'XVI': 'sedicesimo', 'XVII': 'diciassettesimo', 'XVIII': 'diciottesimo',
+    'XIX': 'diciannovesimo', 'XX': 'ventesimo', 'XXI': 'ventunesimo'
+}
+
+ORDINALS = {
+    '1°': 'primo', '1ª': 'prima', '2°': 'secondo', '2ª': 'seconda',
+    '3°': 'terzo', '3ª': 'terza', '4°': 'quarto', '4ª': 'quarta',
+    '5°': 'quinto', '5ª': 'quinta', '6°': 'sesto', '7°': 'settimo',
+    '8°': 'ottavo', '9°': 'nono', '10°': 'decimo'
+}
+
 def clean_text_for_speech(text: str) -> str:
+    # Rimuove schemi grafici Mermaid prima della sintesi vocale
+    text = re.sub(r'```mermaid[\s\S]*?```', '', text, flags=re.IGNORECASE)
+    # Rimuove link markdown
     text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text)
-    text = re.sub(r'[*_`#~]', '', text)
+    # Rimuove markdown di enfasi grezzo
+    text = re.sub(r'[*_`#~>]', '', text)
+    
+    # Secoli (es. sec. XIV -> secolo quattordicesimo, XIV secolo -> quattordicesimo secolo)
+    def repl_sec(m):
+        rom = m.group(1).upper()
+        return f"secolo {ROMAN_CENTURIES.get(rom, rom)}"
+    text = re.sub(r'(?:sec\.|secolo)\s*([IVXLCDM]+)\b', repl_sec, text, flags=re.IGNORECASE)
+    def repl_rom_sec(m):
+        rom = m.group(1).upper()
+        return f"{ROMAN_CENTURIES.get(rom, rom)} secolo"
+    text = re.sub(r'\b([IVXLCDM]+)\s*secolo\b', repl_rom_sec, text, flags=re.IGNORECASE)
+
+    # a.C. / d.C.
+    text = re.sub(r'\b(?:a\.C\.|a\.c\.|a\.\s*C\.|a\.\s*c\.)', 'avanti Cristo', text)
+    text = re.sub(r'\b(?:d\.C\.|d\.c\.|d\.\s*C\.|d\.\s*c\.)', 'dopo Cristo', text)
+
+    # Abbreviazioni comuni didattiche e legali
+    text = re.sub(r'\bad\s+es\.', 'ad esempio', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bes\.\s*:', 'ad esempio:', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bes\.', 'ad esempio', text, flags=re.IGNORECASE)
+    text = re.sub(r'\becc\.', 'eccetera', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bart\.\s*(\d+)', r'articolo \1', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bartt\.\s*', 'articoli ', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bc\.c\.', 'del codice civile', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bc\.p\.', 'del codice penale', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bpag\.\s*(\d+)', r'pagina \1', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bpagg\.\s*', 'pagine ', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bcap\.\s*(\d+)', r'capitolo \1', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bpar\.\s*(\d+)', r'paragrafo \1', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bcfr\.', 'confronta', text, flags=re.IGNORECASE)
+    text = re.sub(r'\bn\.\s*(\d+)', r'numero \1', text, flags=re.IGNORECASE)
+    text = re.sub(r'n°\s*(\d+)', r'numero \1', text, flags=re.IGNORECASE)
+
+    # Ordinali
+    for k, v in ORDINALS.items():
+        text = text.replace(k, v)
+
+    # Date tra parentesi: (1304 - 1374) -> tra il 1304 e il 1374
+    text = re.sub(r'\((\d{3,4})\s*[-–—]\s*(\d{3,4})\)', r'tra il \1 e il \2', text)
+    # Trasforma parentesi in pause virgola
+    text = re.sub(r'\(', ', ', text)
+    text = re.sub(r'\)', ', ', text)
+
+    # Percentuali (45% -> 45 per cento)
+    text = re.sub(r'(\d+)\s*%', r'\1 per cento', text)
+
+    # Pulizia virgole e spazi multipli
+    text = re.sub(r'\s+,', ',', text)
+    text = re.sub(r',\s*,+', ',', text)
     text = re.sub(r'\s+', ' ', text).strip()
     return text
 
@@ -67,6 +136,7 @@ async def tts_stream_get(
     text: str,
     voice: Optional[str] = "it-IT-DiegoNeural",
     rate: Optional[str] = "+0%",
+    pitch: Optional[str] = "-3Hz",
     provider: Optional[str] = "edge",
     eleven_key: Optional[str] = None,
     eleven_voice_id: Optional[str] = None,
@@ -119,9 +189,9 @@ async def tts_stream_get(
                 headers={"Accept-Ranges": "bytes"}
             )
 
-        # Provider Predefinito: Edge-TTS
+        # Provider Predefinito: Edge-TTS con Pitch regolabile per Tono Caldo
         voice_to_use = voice or "it-IT-DiegoNeural"
-        communicate = edge_tts.Communicate(clean_text, voice=voice_to_use, rate=rate or "+0%")
+        communicate = edge_tts.Communicate(clean_text, voice=voice_to_use, rate=rate or "+0%", pitch=pitch or "-3Hz")
         
         async def audio_generator():
             async for chunk in communicate.stream():
@@ -138,7 +208,7 @@ async def tts_stream_get(
 
 @app.post("/api/tts")
 async def tts_endpoint(req: TTSRequest):
-    return await tts_stream_get(req.text, req.voice, req.rate, req.provider, req.eleven_key, req.eleven_voice_id, req.custom_voice_id)
+    return await tts_stream_get(req.text, req.voice, req.rate, req.pitch, req.provider, req.eleven_key, req.eleven_voice_id, req.custom_voice_id)
 
 @app.get("/api/custom-voices")
 async def get_custom_voices():
@@ -214,7 +284,8 @@ async def chat_endpoint(req: ChatRequest):
         reply = active_engine.generate_response(
             messages=req.messages,
             mode=req.mode,
-            study_material=req.study_material or ""
+            study_material=req.study_material or "",
+            personality=req.personality or "barbero"
         )
         return {"reply": reply}
     except Exception as e:
@@ -224,6 +295,7 @@ class ProjectModel(BaseModel):
     id: Optional[str] = None
     name: str = "Nuovo Progetto"
     subject: str = "Generale"
+    personality: Optional[str] = "barbero"
     files: List[Dict[str, Any]] = []
     messages: List[Dict[str, str]] = []
     created_at: Optional[str] = None

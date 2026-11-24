@@ -20,7 +20,9 @@ const state = {
   ttsProvider: localStorage.getItem('tts_provider') || 'edge',
   elevenKey: localStorage.getItem('eleven_key') || '',
   elevenVoiceId: localStorage.getItem('eleven_voice_id') || '21m00Tcm4TlvDq8ikWAM',
-  customVoiceId: localStorage.getItem('custom_voice_id') || ''
+  customVoiceId: localStorage.getItem('custom_voice_id') || '',
+  personality: localStorage.getItem('tutor_personality') || 'barbero',
+  voicePitch: localStorage.getItem('voice_pitch') || '-3Hz'
 };
 
 let currentAudio = null;
@@ -49,6 +51,7 @@ const currentModeTitle = document.getElementById('current-mode-title');
 const btnSaveDrive = document.getElementById('btn-save-drive');
 const driveFeedback = document.getElementById('drive-feedback');
 const autoSpeakToggle = document.getElementById('auto-speak-toggle');
+const personalitySelect = document.getElementById('personality-select');
 
 // Elementi Progetti
 const projectSelect = document.getElementById('project-select');
@@ -71,6 +74,7 @@ const geminiKeyInput = document.getElementById('gemini-key-input');
 const voiceSelect = document.getElementById('voice-select');
 const voiceRateInput = document.getElementById('voice-rate');
 const rateValue = document.getElementById('rate-value');
+const voicePitchSelect = document.getElementById('voice-pitch-select');
 const btnSaveSettings = document.getElementById('btn-save-settings');
 
 const driveModalStatus = document.getElementById('drive-modal-status');
@@ -262,7 +266,7 @@ async function speakText(text, isManual = false) {
     const rateStr = ratePercent >= 0 ? `+${ratePercent}%` : `${ratePercent}%`;
 
     const voiceToUse = state.mode === 'language' ? state.langVoice : state.neuralVoice;
-    let ttsUrl = `/api/tts-stream?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceToUse)}&rate=${encodeURIComponent(rateStr)}&provider=${encodeURIComponent(state.ttsProvider)}&_t=${Date.now()}`;
+    let ttsUrl = `/api/tts-stream?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceToUse)}&rate=${encodeURIComponent(rateStr)}&pitch=${encodeURIComponent(state.voicePitch || '-3Hz')}&provider=${encodeURIComponent(state.ttsProvider)}&_t=${Date.now()}`;
     if (state.ttsProvider === 'elevenlabs') {
       ttsUrl += `&eleven_key=${encodeURIComponent(state.elevenKey)}&eleven_voice_id=${encodeURIComponent(state.elevenVoiceId)}`;
     } else if (state.ttsProvider === 'free_clone') {
@@ -348,7 +352,8 @@ async function sendMessage(content) {
         mode: state.mode,
         study_material: materialPayload,
         subject: state.subject,
-        api_key: state.apiKey || undefined
+        api_key: state.apiKey || undefined,
+        personality: state.personality || 'barbero'
       })
     });
 
@@ -615,6 +620,11 @@ async function loadProject(projectId) {
     state.subject = p.subject || 'Studio Generale';
     state.uploadedFiles = p.files || [];
     state.messages = p.messages || [];
+    if (p.personality) {
+      state.personality = p.personality;
+      if (personalitySelect) personalitySelect.value = p.personality;
+      localStorage.setItem('tutor_personality', p.personality);
+    }
 
     projectNameInput.value = state.projectName;
     subjectInput.value = state.subject;
@@ -652,6 +662,7 @@ async function saveCurrentProject() {
       id: state.currentProjectId,
       name: state.projectName,
       subject: state.subject,
+      personality: state.personality,
       files: state.uploadedFiles,
       messages: state.messages
     };
@@ -685,6 +696,7 @@ async function saveProjectSilently() {
         id: state.currentProjectId,
         name: state.projectName,
         subject: state.subject,
+        personality: state.personality,
         files: state.uploadedFiles,
         messages: state.messages
       })
@@ -866,6 +878,17 @@ autoSpeakToggle.addEventListener('change', (e) => {
 subjectInput.addEventListener('change', (e) => {
   state.subject = e.target.value.trim() || 'Studio Generale';
 });
+
+if (personalitySelect) {
+  personalitySelect.value = state.personality;
+  personalitySelect.addEventListener('change', (e) => {
+    state.personality = e.target.value;
+    localStorage.setItem('tutor_personality', state.personality);
+    if (state.currentProjectId) {
+      saveProjectSilently();
+    }
+  });
+}
 
 // Modalità
 modeStudy.addEventListener('click', () => {
@@ -1212,6 +1235,7 @@ btnSettings.addEventListener('click', async () => {
   geminiKeyInput.value = state.apiKey;
   voiceRateInput.value = state.voiceRate;
   rateValue.textContent = `${state.voiceRate.toFixed(1)}x`;
+  if (voicePitchSelect) voicePitchSelect.value = state.voicePitch;
   
   if (ttsProviderSelect) ttsProviderSelect.value = state.ttsProvider;
   if (elevenKeyInput) elevenKeyInput.value = state.elevenKey;
@@ -1240,6 +1264,11 @@ btnSaveSettings.addEventListener('click', () => {
 
   state.voiceRate = parseFloat(voiceRateInput.value);
   localStorage.setItem('voice_rate', state.voiceRate);
+
+  if (voicePitchSelect) {
+    state.voicePitch = voicePitchSelect.value;
+    localStorage.setItem('voice_pitch', state.voicePitch);
+  }
 
   if (ttsProviderSelect) {
     state.ttsProvider = ttsProviderSelect.value;

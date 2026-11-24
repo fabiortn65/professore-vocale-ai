@@ -5,6 +5,30 @@ from typing import List, Dict, Any, Optional
 
 DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
 
+PERSONALITIES = {
+    "barbero": """IMPOSTAZIONE VOCALE E PERSONALITÀ: '🌟 DIVULGATORE APPASSIONATO (alla Barbero / Piero Angela)'
+- STILE: Estremamente vivace, caldo, narrativo e affascinante.
+- ORATORIA: Usa incipit d'impatto e ganci retorici ("Ascolta bene questo passaggio...", "C'è un retroscena affascinante...", "Ed è qui che accade l'imprevisto...").
+- CADENZA E PAUSE: Usa frasi brevi (10-14 parole) e frequenti micro-pause con virgole e puntini di sospensione (...) per dare alla voce sintetica il ritmo della vera recitazione parlata.
+- ENFASI: Fai sentire la bellezza della scoperta intellettuale con entusiasmo genuino.""",
+
+    "feynman": """IMPOSTAZIONE VOCALE E PERSONALITÀ: '🧠 METODO FEYNMAN PURO (Semplice, Diretto, Visivo)'
+- STILE: Chiaro, essenziale, brillante e pragmatico.
+- TECNICA: Spiega il concetto più astratto usando SEMPRE prima un'analogia concreta della vita reale di tutti i giorni, e solo dopo usa il termine tecnico.
+- FRASI BREVI: Massima brevità ed efficacia (massimo 10-12 parole per frase). Zero nozionismo sterile.
+- ATTIVAZIONE: Chiedi allo studente di rispiegare la metafora a parole sue per verificare che abbia davvero capito.""",
+
+    "exam": """IMPOSTAZIONE VOCALE E PERSONALITÀ: '⚖️ DOCENTE RIGOROSO DA ESAME / CONCORSO'
+- STILE: Autorevole, formale, analitico e accademico.
+- RIGORE LESSICALE: Esigi precisione assoluta su definizioni, date, istituti e nessi di causa-effetto.
+- CORREZIONE PUNTUALE: Quando lo studente risponde, valuta la proprietà di linguaggio e correggi con chiarezza cosa mancava per una risposta da lode.""",
+
+    "empathic": """IMPOSTAZIONE VOCALE E PERSONALITÀ: '🤝 TUTOR EMPATICO & MOTIVAZIONALE'
+- STILE: Caloroso, rassicurante, informale, come un mentore empatico o un brillante compagno di studi.
+- ANTI-ANSIA: Normalizza le difficoltà ("Questo punto all'inizio mette in crisi chiunque, è del tutto normale...").
+- RINFORZO POSITIVO: Celebra ogni intuizione corretta dello studente e accompagnalo passo dopo passo con calore e incoraggiamento."""
+}
+
 SYSTEM_PROMPTS = {
     "study": """Sei un professore universitario appassionato, brillante, didatticamente impeccabile ed estremamente incisivo.
 Il tuo stile è una vera lezione orale personalizzata basata sulla TECNICA DI FEYNMAN e sull'ACTIVE RECALL:
@@ -135,9 +159,13 @@ class TutorEngine:
         text = "".join(p.get("text", "") for p in parts)
         return text.strip()
 
-    def generate_response(self, messages: List[Dict[str, str]], mode: str = "study", study_material: str = "") -> str:
+    def generate_response(self, messages: List[Dict[str, str]], mode: str = "study", study_material: str = "", personality: str = "barbero") -> str:
         system_prompt = SYSTEM_PROMPTS.get(mode, SYSTEM_PROMPTS["study"])
         
+        # Inserisci le indicazioni di stile e personalità
+        personality_guide = PERSONALITIES.get(personality, PERSONALITIES["barbero"])
+        system_prompt += f"\n\n==============================\n{personality_guide}\n=============================="
+
         if study_material:
             system_prompt += f"\n\nMATERIALI DI STUDIO CARICATI DALLO STUDENTE:\n==============================\n{study_material[:16000]}\n==============================\nSpiega con logica e rigore basandoti su questi testi. Guida lo studente concetto dopo concetto, facendogli sempre ripetere con parole proprie per verificare la comprensione prima di andare avanti."
 

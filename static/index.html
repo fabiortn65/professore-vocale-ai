@@ -71,6 +71,17 @@
         </div>
       </div>
 
+      <!-- Personalità e Stile del Docente -->
+      <div class="sidebar-section">
+        <label for="personality-select">Stile & Personalità Docente:</label>
+        <select id="personality-select" class="form-select">
+          <option value="barbero" selected>🌟 Divulgatore Appassionato (Barbero / Angela)</option>
+          <option value="feynman">🧠 Metodo Feynman Puro (Semplice & Diretto)</option>
+          <option value="exam">⚖️ Docente Rigoroso (Esame & Concorso)</option>
+          <option value="empathic">🤝 Tutor Empatico & Amichevole</option>
+        </select>
+      </div>
+
       <!-- Sezione Corso di Lingue (Inglese) -->
       <div class="sidebar-section language-options-card" id="language-options-card" style="display: none;">
         <label>🇬🇧 Opzioni Tutor Inglese:</label>
@@ -250,6 +261,18 @@
           <label for="voice-rate">Velocità del Parlato:</label>
           <input type="range" id="voice-rate" min="0.7" max="1.3" step="0.05" value="1.0">
           <span id="rate-value">1.0x</span>
+        </div>
+
+        <div class="form-group">
+          <label for="voice-pitch-select">Calore & Tonalità della Voce:</label>
+          <select id="voice-pitch-select" class="form-select">
+            <option value="-5Hz">☕ Tono Molto Caldo & Profondo (-5Hz)</option>
+            <option value="-3Hz" selected>🎙️ Tono Caldo & Naturale (-3Hz - Consigliato)</option>
+            <option value="-1Hz">🗣️ Tono Morbido (-1Hz)</option>
+            <option value="+0Hz">⚖️ Tono Standard / Neutro (+0Hz)</option>
+            <option value="+3Hz">✨ Tono Brillante & Vivace (+3Hz)</option>
+          </select>
+          <small>Un tono leggermente ribassato (-3Hz/-5Hz) dona alla voce un timbro più avvolgente, caldo e acustico.</small>
         </div>
 
         <!-- Sezione Provider Voce & ElevenLabs -->
