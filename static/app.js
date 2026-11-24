@@ -77,38 +77,79 @@ const credentialsUploadFeedback = document.getElementById('credentials-upload-fe
 const btnConnectDriveOAuth = document.getElementById('btn-connect-drive-oauth');
 const oauthConnectFeedback = document.getElementById('oauth-connect-feedback');
 
-// Inizializzazione Riconoscimento Vocale (STT)
+// Inizializzazione Riconoscimento Vocale (STT Continuo)
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = null;
+let currentRecordedText = '';
+let silenceTimeout = null;
 
 if (SpeechRecognition) {
   recognition = new SpeechRecognition();
   recognition.lang = 'it-IT';
-  recognition.continuous = false;
-  recognition.interimResults = false;
+  recognition.continuous = true; // Registrazione CONTINUA: non si ferma mentre pensi o fai pause
+  recognition.interimResults = true; // Trascrizione in tempo reale
 
   recognition.onstart = () => {
     state.isRecording = true;
+    currentRecordedText = '';
     btnMic.classList.add('recording');
     visualizer.classList.add('listening');
-    micHint.textContent = 'Ascolto in corso... parla ora';
-    voiceStateLabel.textContent = '🎙️ Ti sto ascoltando...';
+    micHint.textContent = 'Parla liberamente (tocca per inviare)';
+    voiceStateLabel.textContent = '🎙️ Ti sto ascoltando... fai tutte le pause che ti servono';
   };
 
   recognition.onresult = (event) => {
-    const transcript = event.results[0][0].transcript;
-    textInput.value = transcript;
-    sendMessage(transcript);
+    let interim = '';
+    let final = '';
+
+    for (let i = 0; i < event.results.length; i++) {
+      const res = event.results[i];
+      if (res.isFinal) {
+        final += res[0].transcript + ' ';
+      } else {
+        interim += res[0].transcript;
+      }
+    }
+
+    currentRecordedText = (final + interim).trim();
+    textInput.value = currentRecordedText;
+
+    // Timer di silenzio prolungato: auto-invia solo se resti in silenzio per 4 secondi interi
+    if (silenceTimeout) clearTimeout(silenceTimeout);
+    silenceTimeout = setTimeout(() => {
+      if (state.isRecording && currentRecordedText.length > 5) {
+        state.isRecording = false;
+        if (recognition) {
+          try { recognition.stop(); } catch (e) {}
+        }
+        stopRecording();
+        sendMessage(currentRecordedText);
+      }
+    }, 4500);
   };
 
   recognition.onerror = (event) => {
+    if (event.error === 'no-speech') {
+      return; // Ignora brevi pause di silenzio
+    }
     console.warn('Speech recognition error:', event.error);
-    stopRecording();
-    voiceStateLabel.textContent = 'Errore microfono o nessun audio rilevato';
+    if (event.error !== 'aborted') {
+      stopRecording();
+      voiceStateLabel.textContent = 'Microfono in attesa';
+    }
   };
 
   recognition.onend = () => {
-    stopRecording();
+    // Se siamo ancora in modalità registrazione, riavvia per non interrompere mai
+    if (state.isRecording) {
+      try {
+        recognition.start();
+      } catch (e) {
+        stopRecording();
+      }
+    } else {
+      stopRecording();
+    }
   };
 } else {
   micHint.textContent = 'Microfono non supportato nel browser (usa Chrome/Edge)';
@@ -117,11 +158,14 @@ if (SpeechRecognition) {
 function startRecording() {
   if (state.isSpeaking) stopSpeaking();
   if (recognition) {
+    textInput.value = '';
+    currentRecordedText = '';
     try { recognition.start(); } catch (e) {}
   }
 }
 
 function stopRecording() {
+  if (silenceTimeout) clearTimeout(silenceTimeout);
   state.isRecording = false;
   btnMic.classList.remove('recording');
   visualizer.classList.remove('listening');
@@ -728,8 +772,16 @@ btnSaveDrive.addEventListener('click', async () => {
 // Event Listeners Base
 btnMic.addEventListener('click', () => {
   if (state.isRecording) {
-    if (recognition) recognition.stop();
+    if (silenceTimeout) clearTimeout(silenceTimeout);
+    state.isRecording = false;
+    if (recognition) {
+      try { recognition.stop(); } catch (e) {}
+    }
     stopRecording();
+    const spoken = textInput.value.trim();
+    if (spoken) {
+      sendMessage(spoken);
+    }
   } else {
     startRecording();
   }

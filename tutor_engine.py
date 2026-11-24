@@ -95,21 +95,36 @@ class TutorEngine:
             }
         }
 
-        response = requests.post(
-            url,
-            headers={"Content-Type": "application/json"},
-            data=json.dumps(payload),
-            timeout=45
-        )
+        import time
+        max_retries = 3
+        response = None
 
-        if response.status_code != 200:
-            error_msg = response.text
+        for attempt in range(max_retries):
+            try:
+                response = requests.post(
+                    url,
+                    headers={"Content-Type": "application/json"},
+                    data=json.dumps(payload),
+                    timeout=45
+                )
+                if response.status_code in [503, 429, 500] and attempt < max_retries - 1:
+                    time.sleep(2.0 * (attempt + 1))
+                    continue
+                break
+            except requests.exceptions.RequestException as e:
+                if attempt < max_retries - 1:
+                    time.sleep(2.0)
+                    continue
+                raise RuntimeError(f"Errore di rete nella chiamata a Gemini: {str(e)}")
+
+        if not response or response.status_code != 200:
+            error_msg = response.text if response else "Nessuna risposta"
             try:
                 err_json = response.json()
                 error_msg = err_json.get("error", {}).get("message", response.text)
             except Exception:
                 pass
-            raise RuntimeError(f"Errore Gemini API ({response.status_code}): {error_msg}")
+            raise RuntimeError(f"Errore Gemini API ({response.status_code if response else 'ERR'}): {error_msg}")
 
         data = response.json()
         candidates = data.get("candidates", [])
