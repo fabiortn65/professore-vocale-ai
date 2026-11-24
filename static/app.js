@@ -262,7 +262,7 @@ async function sendMessage(content) {
     state.messages.push({ role: 'model', content: reply });
 
     if (state.autoSpeak) {
-      speakText(reply);
+      speakText(cleanTextForSpeechOnly(reply));
     }
 
     // Auto-salva lo stato del progetto in background se è un progetto esistente
@@ -277,6 +277,15 @@ async function sendMessage(content) {
   }
 }
 
+function extractMermaidCode(text) {
+  const match = text.match(/```mermaid\s*([\s\S]*?)\s*```/i);
+  return match ? match[1].trim() : null;
+}
+
+function cleanTextForSpeechOnly(text) {
+  return text.replace(/```mermaid[\s\S]*?```/gi, '').trim();
+}
+
 function appendMessage(role, text) {
   const bubble = document.createElement('div');
   bubble.className = `message-bubble ${role === 'user' ? 'user' : 'professor'}`;
@@ -285,12 +294,52 @@ function appendMessage(role, text) {
   author.className = 'msg-author';
   author.textContent = role === 'user' ? 'Tu' : 'Professore';
 
+  const mermaidCode = role === 'professor' ? extractMermaidCode(text) : null;
+  const spokenText = role === 'professor' ? cleanTextForSpeechOnly(text) : text;
+
   const content = document.createElement('div');
   content.className = 'msg-content';
-  content.innerText = text;
+  content.innerText = spokenText;
 
   bubble.appendChild(author);
   bubble.appendChild(content);
+
+  // Se c'è una mappa concettuale o infografica Mermaid
+  if (mermaidCode) {
+    const mapCard = document.createElement('div');
+    mapCard.className = 'concept-map-card';
+
+    const mapHeader = document.createElement('div');
+    mapHeader.className = 'concept-map-header';
+    mapHeader.innerHTML = '<span>🗺️ Mappa Concettuale / Schema Visivo</span>';
+
+    const expandBtn = document.createElement('button');
+    expandBtn.className = 'expand-map-btn';
+    expandBtn.textContent = '🔍 Ingrandisci';
+    expandBtn.onclick = () => {
+      const mapModal = document.getElementById('map-modal');
+      const mapModalContent = document.getElementById('map-modal-content');
+      if (mapModal && mapModalContent) {
+        mapModalContent.innerHTML = mapCard.querySelector('.mermaid')?.innerHTML || '';
+        mapModal.classList.add('active');
+      }
+    };
+    mapHeader.appendChild(expandBtn);
+    mapCard.appendChild(mapHeader);
+
+    const mermaidPre = document.createElement('pre');
+    mermaidPre.className = 'mermaid';
+    mermaidPre.textContent = mermaidCode;
+    mapCard.appendChild(mermaidPre);
+
+    bubble.appendChild(mapCard);
+
+    setTimeout(() => {
+      if (window.mermaid) {
+        try { window.mermaid.run({ nodes: [mermaidPre] }); } catch (e) { console.warn('Mermaid render:', e); }
+      }
+    }, 60);
+  }
 
   if (role === 'professor') {
     const actions = document.createElement('div');
@@ -298,7 +347,7 @@ function appendMessage(role, text) {
     const listenBtn = document.createElement('button');
     listenBtn.className = 'speak-msg-btn';
     listenBtn.textContent = '🔊 Ascolta';
-    listenBtn.onclick = () => speakText(text, true);
+    listenBtn.onclick = () => speakText(spokenText, true);
     actions.appendChild(listenBtn);
     bubble.appendChild(actions);
   }
@@ -1058,6 +1107,17 @@ if (btnThemeToggle) {
 }
 
 // All'avvio dell'applicazione
+const btnCloseMapModal = document.getElementById('btn-close-map-modal');
+const btnCloseMapBtn = document.getElementById('btn-close-map-btn');
+const mapModal = document.getElementById('map-modal');
+
+if (btnCloseMapModal && mapModal) {
+  btnCloseMapModal.addEventListener('click', () => mapModal.classList.remove('active'));
+}
+if (btnCloseMapBtn && mapModal) {
+  btnCloseMapBtn.addEventListener('click', () => mapModal.classList.remove('active'));
+}
+
 initTheme();
 fetchProjects();
 checkDriveStatus();

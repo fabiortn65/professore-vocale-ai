@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Professore Vocale AI - Studio, Feynman & Drive</title>
-  <link rel="stylesheet" href="/static/style.css?v=7">
+  <link rel="stylesheet" href="/static/style.css?v=8">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -340,6 +340,21 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=7"></script>
+  <!-- Modal Ingrandimento Mappa Concettuale -->
+  <div class="modal" id="map-modal">
+    <div class="modal-card map-modal-card">
+      <div class="modal-header">
+        <h3>🗺️ Mappa Concettuale & Infografica</h3>
+        <button class="close-btn" id="btn-close-map-modal">&times;</button>
+      </div>
+      <div class="modal-body map-modal-body" id="map-modal-content"></div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button class="secondary-btn action-sm" id="btn-close-map-btn">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script src="/static/app.js?v=8"></script>
 </body>
 </html>
