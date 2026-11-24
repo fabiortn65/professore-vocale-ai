@@ -16,6 +16,7 @@ load_dotenv()
 from tutor_engine import TutorEngine
 from drive_service import GoogleDriveManager
 from projects_manager import ProjectManager
+from voice_cloner import FreeVoiceCloner
 
 app = FastAPI(
     title="Professore Vocale AI",
@@ -53,6 +54,7 @@ class TTSRequest(BaseModel):
     provider: Optional[str] = "edge"
     eleven_key: Optional[str] = None
     eleven_voice_id: Optional[str] = None
+    custom_voice_id: Optional[str] = None
 
 def clean_text_for_speech(text: str) -> str:
     text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text)
@@ -67,14 +69,22 @@ async def tts_stream_get(
     rate: Optional[str] = "+0%",
     provider: Optional[str] = "edge",
     eleven_key: Optional[str] = None,
-    eleven_voice_id: Optional[str] = None
+    eleven_voice_id: Optional[str] = None,
+    custom_voice_id: Optional[str] = None
 ):
     try:
         clean_text = clean_text_for_speech(text)
         if not clean_text:
             raise HTTPException(status_code=400, detail="Testo vuoto")
+
+        # Provider: Clonazione Vocale Gratuita da File di Riferimento (F5-TTS / XTTS-v2)
+        if provider == "free_clone" and custom_voice_id:
+            cloned_audio_bytes = FreeVoiceCloner.generate_cloned_speech(clean_text, custom_voice_id)
+            if cloned_audio_bytes:
+                return Response(content=cloned_audio_bytes, media_type="audio/wav")
+            # Se la clonazione remota/locale non è ancora pronta, fallback trasparente su Edge Diego/Elsa
         
-        # Provider ElevenLabs
+        # Provider: ElevenLabs
         if provider == "elevenlabs":
             api_key = eleven_key or os.getenv("ELEVENLABS_API_KEY", "")
             if not api_key:
@@ -128,7 +138,17 @@ async def tts_stream_get(
 
 @app.post("/api/tts")
 async def tts_endpoint(req: TTSRequest):
-    return await tts_stream_get(req.text, req.voice, req.rate, req.provider, req.eleven_key, req.eleven_voice_id)
+    return await tts_stream_get(req.text, req.voice, req.rate, req.provider, req.eleven_key, req.eleven_voice_id, req.custom_voice_id)
+
+@app.get("/api/custom-voices")
+async def get_custom_voices():
+    return {"voices": FreeVoiceCloner.list_custom_voices()}
+
+@app.post("/api/custom-voices/upload")
+async def upload_custom_voice(name: str = Form(...), file: UploadFile = File(...)):
+    raw_bytes = await file.read()
+    res = FreeVoiceCloner.save_reference_voice(name, raw_bytes, file.filename)
+    return res
 
 @app.get("/api/elevenlabs/voices")
 async def get_elevenlabs_voices(api_key: Optional[str] = None):

@@ -262,8 +262,28 @@
             <label for="tts-provider-select">Provider Voce:</label>
             <select id="tts-provider-select" class="form-select">
               <option value="edge" selected>Microsoft Edge Neural (Gratuito & Illimitato)</option>
-              <option value="elevenlabs">ElevenLabs (Massimo Realismo & Voci Clonate)</option>
+              <option value="free_clone">🧬 Clona Voce da File (Gratuito Open-Source - F5/XTTS)</option>
+              <option value="elevenlabs">ElevenLabs (Massimo Realismo & Chiave Personale)</option>
             </select>
+          </div>
+
+          <!-- Sezione Clonazione Gratuita Open-Source -->
+          <div id="free-clone-settings-wrap" style="display: none; flex-direction: column; gap: 10px; margin-top: 8px;">
+            <div class="form-group">
+              <label for="free-voice-select">Seleziona Voce Clonata Gratuita:</label>
+              <select id="free-voice-select" class="form-select">
+                <option value="">-- Nessuna voce ancora caricata --</option>
+              </select>
+            </div>
+
+            <div style="background: rgba(37, 99, 235, 0.05); border: 1px dashed var(--accent-primary); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+              <strong style="font-size: 0.82rem; color: var(--accent-primary);">🎙️ Carica Campione Audio per Clonazione Gratis (5-15 sec)</strong>
+              <p class="small-text">Carica un piccolo file audio (MP3 o WAV) di chi parla. L'AI estrarrà il timbro per generare la voce del Professore senza costi!</p>
+              <input type="text" id="free-clone-name" class="form-select" placeholder="Nome della voce (es. Prof. Bianchi)">
+              <input type="file" id="free-clone-file" accept="audio/*">
+              <button class="primary-btn action-sm" id="btn-upload-free-clone">📤 Salva e Clona Voce Gratis</button>
+              <div id="free-clone-feedback" class="small-status-text"></div>
+            </div>
           </div>
 
           <div id="elevenlabs-settings-wrap" style="display: none; flex-direction: column; gap: 10px; margin-top: 8px;">

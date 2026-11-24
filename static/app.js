@@ -19,7 +19,8 @@ const state = {
   langMic: 'en-US',
   ttsProvider: localStorage.getItem('tts_provider') || 'edge',
   elevenKey: localStorage.getItem('eleven_key') || '',
-  elevenVoiceId: localStorage.getItem('eleven_voice_id') || '21m00Tcm4TlvDq8ikWAM'
+  elevenVoiceId: localStorage.getItem('eleven_voice_id') || '21m00Tcm4TlvDq8ikWAM',
+  customVoiceId: localStorage.getItem('custom_voice_id') || ''
 };
 
 let currentAudio = null;
@@ -212,6 +213,8 @@ async function speakText(text, isManual = false) {
     let ttsUrl = `/api/tts-stream?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceToUse)}&rate=${encodeURIComponent(rateStr)}&provider=${encodeURIComponent(state.ttsProvider)}&_t=${Date.now()}`;
     if (state.ttsProvider === 'elevenlabs') {
       ttsUrl += `&eleven_key=${encodeURIComponent(state.elevenKey)}&eleven_voice_id=${encodeURIComponent(state.elevenVoiceId)}`;
+    } else if (state.ttsProvider === 'free_clone') {
+      ttsUrl += `&custom_voice_id=${encodeURIComponent(state.customVoiceId)}`;
     }
     currentAudio = new Audio(ttsUrl);
 
@@ -963,7 +966,7 @@ if (btnExportTranscript) {
 }
 
 // ==========================================
-// Impostazioni & ElevenLabs
+// Impostazioni, ElevenLabs & Clonazione Gratis
 // ==========================================
 const ttsProviderSelect = document.getElementById('tts-provider-select');
 const elevenlabsSettingsWrap = document.getElementById('elevenlabs-settings-wrap');
@@ -975,12 +978,87 @@ const cloneAudioFile = document.getElementById('clone-audio-file');
 const btnCloneVoice = document.getElementById('btn-clone-voice');
 const cloneFeedback = document.getElementById('clone-feedback');
 
+// Elementi Clonazione Vocale Gratuita Open-Source
+const freeCloneSettingsWrap = document.getElementById('free-clone-settings-wrap');
+const freeVoiceSelect = document.getElementById('free-voice-select');
+const freeCloneName = document.getElementById('free-clone-name');
+const freeCloneFile = document.getElementById('free-clone-file');
+const btnUploadFreeClone = document.getElementById('btn-upload-free-clone');
+const freeCloneFeedback = document.getElementById('free-clone-feedback');
+
 function updateTTSProviderUI() {
-  if (ttsProviderSelect.value === 'elevenlabs') {
-    elevenlabsSettingsWrap.style.display = 'flex';
-  } else {
-    elevenlabsSettingsWrap.style.display = 'none';
+  const prov = ttsProviderSelect.value;
+  if (elevenlabsSettingsWrap) {
+    elevenlabsSettingsWrap.style.display = prov === 'elevenlabs' ? 'flex' : 'none';
   }
+  if (freeCloneSettingsWrap) {
+    freeCloneSettingsWrap.style.display = prov === 'free_clone' ? 'flex' : 'none';
+  }
+}
+
+async function fetchCustomVoices() {
+  if (!freeVoiceSelect) return;
+  try {
+    const res = await fetch('/api/custom-voices');
+    const data = await res.json();
+    freeVoiceSelect.innerHTML = '';
+    if (data.voices && data.voices.length > 0) {
+      data.voices.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.id;
+        opt.textContent = `🧬 ${v.name} (${v.format || 'audio'})`;
+        if (v.id === state.customVoiceId) opt.selected = true;
+        freeVoiceSelect.appendChild(opt);
+      });
+      if (!state.customVoiceId && data.voices.length > 0) {
+        state.customVoiceId = data.voices[0].id;
+        localStorage.setItem('custom_voice_id', state.customVoiceId);
+      }
+    } else {
+      freeVoiceSelect.innerHTML = '<option value="">-- Nessun campione vocale caricato --</option>';
+    }
+  } catch (err) {
+    console.warn('Errore recupero voci clonate gratuite:', err);
+  }
+}
+
+if (btnUploadFreeClone) {
+  btnUploadFreeClone.addEventListener('click', async () => {
+    const name = freeCloneName.value.trim() || 'Voce Personalizzata';
+    const file = freeCloneFile.files[0];
+    if (!file) {
+      alert('Seleziona un file audio (MP3 o WAV) di 5-15 secondi con la voce da clonare!');
+      return;
+    }
+
+    freeCloneFeedback.textContent = 'Salvataggio campione e registrazione voce in corso...';
+    btnUploadFreeClone.disabled = true;
+
+    try {
+      const formData = new FormData();
+      formData.append('name', name);
+      formData.append('file', file);
+
+      const res = await fetch('/api/custom-voices/upload', {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail);
+
+      state.customVoiceId = data.id;
+      localStorage.setItem('custom_voice_id', data.id);
+
+      await fetchCustomVoices();
+      freeCloneFeedback.textContent = `✅ Campione salvato con successo! Voce attiva: ${name}`;
+      freeCloneFile.value = '';
+      alert(`Campione vocale "${name}" salvato con successo! È ora selezionato per la voce del Professore.`);
+    } catch (err) {
+      freeCloneFeedback.textContent = '⚠️ Errore salvataggio campione: ' + err.message;
+    } finally {
+      btnUploadFreeClone.disabled = false;
+    }
+  });
 }
 
 if (ttsProviderSelect) {
@@ -1078,6 +1156,7 @@ btnSettings.addEventListener('click', async () => {
   if (elevenKeyInput) elevenKeyInput.value = state.elevenKey;
   updateTTSProviderUI();
 
+  await fetchCustomVoices();
   await checkDriveStatus();
   settingsModal.classList.add('active');
 });
@@ -1112,6 +1191,10 @@ btnSaveSettings.addEventListener('click', () => {
   if (elevenVoiceSelect && elevenVoiceSelect.value) {
     state.elevenVoiceId = elevenVoiceSelect.value;
     localStorage.setItem('eleven_voice_id', state.elevenVoiceId);
+  }
+  if (freeVoiceSelect && freeVoiceSelect.value) {
+    state.customVoiceId = freeVoiceSelect.value;
+    localStorage.setItem('custom_voice_id', state.customVoiceId);
   }
 
   settingsModal.classList.remove('active');
@@ -1172,4 +1255,5 @@ if (btnCloseMapBtn && mapModal) {
 
 initTheme();
 fetchProjects();
+fetchCustomVoices();
 checkDriveStatus();
