@@ -266,7 +266,7 @@ async function speakText(text, isManual = false) {
     const rateStr = ratePercent >= 0 ? `+${ratePercent}%` : `${ratePercent}%`;
 
     const voiceToUse = state.mode === 'language' ? state.langVoice : state.neuralVoice;
-    let ttsUrl = `/api/tts-stream?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceToUse)}&rate=${encodeURIComponent(rateStr)}&pitch=${encodeURIComponent(state.voicePitch || '-3Hz')}&provider=${encodeURIComponent(state.ttsProvider)}&_t=${Date.now()}`;
+    let ttsUrl = `/api/tts-stream?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceToUse)}&rate=${encodeURIComponent(rateStr)}&pitch=${encodeURIComponent(state.voicePitch || '-30Hz')}&provider=${encodeURIComponent(state.ttsProvider)}&_t=${Date.now()}`;
     if (state.ttsProvider === 'elevenlabs') {
       ttsUrl += `&eleven_key=${encodeURIComponent(state.elevenKey)}&eleven_voice_id=${encodeURIComponent(state.elevenVoiceId)}`;
     } else if (state.ttsProvider === 'free_clone') {
@@ -890,6 +890,78 @@ if (personalitySelect) {
   });
 }
 
+// Gestione Calore & Tono della Voce (Auto-Save Istantaneo)
+const quickPitchSelect = document.getElementById('quick-pitch-select');
+const btnQuickPreview = document.getElementById('btn-quick-preview');
+const quickPreviewStatus = document.getElementById('quick-preview-status');
+
+function updatePitchGlobally(newPitch) {
+  state.voicePitch = newPitch;
+  localStorage.setItem('voice_pitch', newPitch);
+  if (quickPitchSelect && quickPitchSelect.value !== newPitch) {
+    quickPitchSelect.value = newPitch;
+  }
+  if (voicePitchSelect && voicePitchSelect.value !== newPitch) {
+    voicePitchSelect.value = newPitch;
+  }
+}
+
+if (quickPitchSelect) {
+  quickPitchSelect.value = state.voicePitch;
+  quickPitchSelect.addEventListener('change', (e) => {
+    updatePitchGlobally(e.target.value);
+  });
+}
+
+if (voicePitchSelect) {
+  voicePitchSelect.value = state.voicePitch;
+  voicePitchSelect.addEventListener('change', (e) => {
+    updatePitchGlobally(e.target.value);
+  });
+}
+
+async function playTonePreview(statusElement, buttonElement) {
+  const selectedVoice = voiceSelect ? voiceSelect.value : state.neuralVoice;
+  const selectedPitch = state.voicePitch || '-30Hz';
+  const selectedRate = voiceRateInput ? parseFloat(voiceRateInput.value) : state.voiceRate;
+  const ratePercent = Math.round((selectedRate - 1.0) * 100);
+  const rateStr = ratePercent >= 0 ? `+${ratePercent}%` : `${ratePercent}%`;
+
+  if (statusElement) statusElement.textContent = 'Caricamento...';
+  if (buttonElement) buttonElement.disabled = true;
+
+  try {
+    stopSpeaking();
+    const sampleText = "Ascolta questo passaggio. Questa è una prova di tonalità calda per il professore vocale.";
+    const previewUrl = `/api/tts-stream?text=${encodeURIComponent(sampleText)}&voice=${encodeURIComponent(selectedVoice)}&rate=${encodeURIComponent(rateStr)}&pitch=${encodeURIComponent(selectedPitch)}&provider=edge&_t=${Date.now()}`;
+    
+    const audio = new Audio(previewUrl);
+    currentAudio = audio;
+    audio.onplay = () => {
+      if (statusElement) statusElement.textContent = '🔊 In riproduzione...';
+    };
+    audio.onended = () => {
+      if (statusElement) statusElement.textContent = '';
+      if (buttonElement) buttonElement.disabled = false;
+      stopSpeaking();
+    };
+    audio.onerror = () => {
+      if (statusElement) statusElement.textContent = '⚠️ Errore';
+      if (buttonElement) buttonElement.disabled = false;
+    };
+    await audio.play();
+  } catch (e) {
+    if (statusElement) statusElement.textContent = '';
+    if (buttonElement) buttonElement.disabled = false;
+  }
+}
+
+if (btnQuickPreview) {
+  btnQuickPreview.addEventListener('click', () => {
+    playTonePreview(quickPreviewStatus, btnQuickPreview);
+  });
+}
+
 // Modalità
 modeStudy.addEventListener('click', () => {
   state.mode = 'study';
@@ -1252,46 +1324,21 @@ const btnPreviewVoice = document.getElementById('btn-preview-voice');
 const previewVoiceStatus = document.getElementById('preview-voice-status');
 
 if (btnPreviewVoice) {
-  btnPreviewVoice.addEventListener('click', async () => {
-    const selectedVoice = voiceSelect ? voiceSelect.value : state.neuralVoice;
-    const selectedPitch = voicePitchSelect ? voicePitchSelect.value : state.voicePitch;
-    const selectedRate = voiceRateInput ? parseFloat(voiceRateInput.value) : state.voiceRate;
-    const ratePercent = Math.round((selectedRate - 1.0) * 100);
-    const rateStr = ratePercent >= 0 ? `+${ratePercent}%` : `${ratePercent}%`;
-
-    previewVoiceStatus.textContent = 'Caricamento anteprima...';
-    btnPreviewVoice.disabled = true;
-
-    try {
-      stopSpeaking();
-      const sampleText = "Ascolta questo passaggio. Questa è una prova di tonalità calda per il professore vocale. Come ti sembra?";
-      const previewUrl = `/api/tts-stream?text=${encodeURIComponent(sampleText)}&voice=${encodeURIComponent(selectedVoice)}&rate=${encodeURIComponent(rateStr)}&pitch=${encodeURIComponent(selectedPitch)}&provider=edge&_t=${Date.now()}`;
-      
-      const audio = new Audio(previewUrl);
-      currentAudio = audio;
-      audio.onplay = () => {
-        previewVoiceStatus.textContent = '🔊 In ascolto...';
-      };
-      audio.onended = () => {
-        previewVoiceStatus.textContent = '';
-        btnPreviewVoice.disabled = false;
-        stopSpeaking();
-      };
-      audio.onerror = (e) => {
-        console.warn('Errore anteprima audio:', e);
-        previewVoiceStatus.textContent = '⚠️ Errore riproduzione';
-        btnPreviewVoice.disabled = false;
-      };
-      await audio.play();
-    } catch (e) {
-      previewVoiceStatus.textContent = '';
-      btnPreviewVoice.disabled = false;
-    }
+  btnPreviewVoice.addEventListener('click', () => {
+    playTonePreview(previewVoiceStatus, btnPreviewVoice);
   });
 }
 
+voiceSelect.addEventListener('change', (e) => {
+  state.neuralVoice = e.target.value;
+  localStorage.setItem('neural_voice', state.neuralVoice);
+});
+
 voiceRateInput.addEventListener('input', (e) => {
-  rateValue.textContent = `${parseFloat(e.target.value).toFixed(1)}x`;
+  const val = parseFloat(e.target.value);
+  rateValue.textContent = `${val.toFixed(1)}x`;
+  state.voiceRate = val;
+  localStorage.setItem('voice_rate', state.voiceRate);
 });
 
 btnSaveSettings.addEventListener('click', () => {

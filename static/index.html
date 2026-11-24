@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Professore Vocale AI - Studio, Feynman & Drive</title>
-  <link rel="stylesheet" href="/static/style.css?v=25">
+  <link rel="stylesheet" href="/static/style.css?v=35">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -80,6 +80,23 @@
           <option value="exam">⚖️ Docente Rigoroso (Esame & Concorso)</option>
           <option value="empathic">🤝 Tutor Empatico & Amichevole</option>
         </select>
+      </div>
+
+      <!-- Calore & Tono della Voce Immediato -->
+      <div class="sidebar-section">
+        <label for="quick-pitch-select">Calore & Tono della Voce:</label>
+        <select id="quick-pitch-select" class="form-select">
+          <option value="-45Hz">☕ Molto Caldo & Profondo (-45Hz)</option>
+          <option value="-30Hz" selected>🎙️ Caldo & Naturale (-30Hz - Consigliato)</option>
+          <option value="-15Hz">🗣️ Morbido & Rilassato (-15Hz)</option>
+          <option value="+0Hz">⚖️ Standard / Neutro (+0Hz)</option>
+        </select>
+        <div style="display: flex; gap: 6px; margin-top: 6px; align-items: center;">
+          <button type="button" class="secondary-btn action-sm" id="btn-quick-preview" style="font-size: 0.78rem; padding: 5px 10px; cursor: pointer;">
+            🔊 Prova Tono Subito
+          </button>
+          <span id="quick-preview-status" class="small-status-text" style="font-size: 0.75rem;"></span>
+        </div>
       </div>
 
       <!-- Sezione Corso di Lingue (Inglese) -->
@@ -404,6 +421,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
-  <script src="/static/app.js?v=25"></script>
+  <script src="/static/app.js?v=35"></script>
 </body>
 </html>
