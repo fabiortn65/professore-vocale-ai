@@ -12,7 +12,11 @@ const state = {
   autoSpeak: true,
   apiKey: localStorage.getItem('gemini_api_key') || '',
   neuralVoice: localStorage.getItem('neural_voice') || 'it-IT-DiegoNeural',
-  voiceRate: parseFloat(localStorage.getItem('voice_rate') || '1.0')
+  voiceRate: parseFloat(localStorage.getItem('voice_rate') || '1.0'),
+  langLevel: 'B1 (Intermedio)',
+  langFocus: 'Conversazione Libera & Fluency',
+  langVoice: 'en-US-ChristopherNeural',
+  langMic: 'en-US'
 };
 
 let currentAudio = null;
@@ -29,6 +33,12 @@ const voiceStateLabel = document.getElementById('voice-state-label');
 const subjectInput = document.getElementById('subject-input');
 const modeStudy = document.getElementById('mode-study');
 const modeQuiz = document.getElementById('mode-quiz');
+const modeLanguage = document.getElementById('mode-language');
+const languageOptionsCard = document.getElementById('language-options-card');
+const langLevelSelect = document.getElementById('lang-level-select');
+const langFocusSelect = document.getElementById('lang-focus-select');
+const langAccentSelect = document.getElementById('lang-accent-select');
+const langMicSelect = document.getElementById('lang-mic-select');
 const currentModeTitle = document.getElementById('current-mode-title');
 const btnSaveDrive = document.getElementById('btn-save-drive');
 const driveFeedback = document.getElementById('drive-feedback');
@@ -151,7 +161,8 @@ async function speakText(text, isManual = false) {
     const ratePercent = Math.round((state.voiceRate - 1.0) * 100);
     const rateStr = ratePercent >= 0 ? `+${ratePercent}%` : `${ratePercent}%`;
 
-    const ttsUrl = `/api/tts-stream?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(state.neuralVoice)}&rate=${encodeURIComponent(rateStr)}&_t=${Date.now()}`;
+    const voiceToUse = state.mode === 'language' ? state.langVoice : state.neuralVoice;
+    const ttsUrl = `/api/tts-stream?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voiceToUse)}&rate=${encodeURIComponent(rateStr)}&_t=${Date.now()}`;
     currentAudio = new Audio(ttsUrl);
 
     currentAudio.onplay = () => {
@@ -218,13 +229,18 @@ async function sendMessage(content) {
   voiceStateLabel.textContent = '⏳ Il professore sta elaborando...';
 
   try {
+    let materialPayload = state.studyMaterial || '';
+    if (state.mode === 'language') {
+      materialPayload = `[CEFR LEVEL: ${state.langLevel}]\n[LESSON FOCUS: ${state.langFocus}]\n` + materialPayload;
+    }
+
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messages: state.messages,
         mode: state.mode,
-        study_material: state.studyMaterial,
+        study_material: materialPayload,
         subject: state.subject,
         api_key: state.apiKey || undefined
       })
@@ -685,6 +701,9 @@ modeStudy.addEventListener('click', () => {
   state.mode = 'study';
   modeStudy.classList.add('active');
   modeQuiz.classList.remove('active');
+  modeLanguage.classList.remove('active');
+  languageOptionsCard.style.display = 'none';
+  if (recognition) recognition.lang = 'it-IT';
   currentModeTitle.textContent = 'Modalità Spiegazione & Tecnica di Feynman';
   appendMessage('professor', `Perfetto! Siamo in modalità Spiegazione sequenziale su "${state.subject}". Di cosa vuoi che ti parli, oppure clicca su Inizia Spiegazione!`);
 });
@@ -693,9 +712,45 @@ modeQuiz.addEventListener('click', () => {
   state.mode = 'quiz';
   modeQuiz.classList.add('active');
   modeStudy.classList.remove('active');
+  modeLanguage.classList.remove('active');
+  languageOptionsCard.style.display = 'none';
+  if (recognition) recognition.lang = 'it-IT';
   currentModeTitle.textContent = 'Modalità Interrogazione & Quiz Orale';
   appendMessage('professor', `Modalità esame orale attivata su "${state.subject}"! Sei pronto per la prima domanda? Dimmi "Inizia" a voce o con un messaggio.`);
 });
+
+modeLanguage.addEventListener('click', () => {
+  state.mode = 'language';
+  modeLanguage.classList.add('active');
+  modeStudy.classList.remove('active');
+  modeQuiz.classList.remove('active');
+  languageOptionsCard.style.display = 'flex';
+  if (recognition) recognition.lang = state.langMic;
+  currentModeTitle.textContent = `🇬🇧 English Language Tutor (${state.langLevel})`;
+
+  const introMsg = `Hello! I'm your English conversational coach. We are practicing for level ${state.langLevel} focusing on ${state.langFocus}. Whenever you speak, I'll keep the conversation going and gently correct any mistakes. What would you like to discuss today?`;
+  appendMessage('professor', introMsg);
+  if (state.autoSpeak) {
+    speakText(introMsg);
+  }
+});
+
+// Eventi Selettori Lingua
+langLevelSelect.addEventListener('change', (e) => {
+  state.langLevel = e.target.value;
+  currentModeTitle.textContent = `🇬🇧 English Language Tutor (${state.langLevel})`;
+});
+langFocusSelect.addEventListener('change', (e) => {
+  state.langFocus = e.target.value;
+});
+langAccentSelect.addEventListener('change', (e) => {
+  state.langVoice = e.target.value;
+});
+langMicSelect.addEventListener('change', (e) => {
+  state.langMic = e.target.value;
+  if (recognition) recognition.lang = state.langMic;
+});
+
 
 // Impostazioni
 btnSettings.addEventListener('click', async () => {

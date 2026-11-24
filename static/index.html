@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Professore Vocale AI - Studio, Feynman & Drive</title>
-  <link rel="stylesheet" href="/static/style.css?v=4">
+  <link rel="stylesheet" href="/static/style.css?v=5">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -58,6 +58,55 @@
               <small>Domande d'esame e voti</small>
             </div>
           </button>
+          <button class="mode-btn" data-mode="language" id="mode-language">
+            <span class="mode-icon">🇬🇧</span>
+            <div class="mode-desc">
+              <strong>Corso di Lingue (Inglese)</strong>
+              <small>Conversazione, pronuncia & correzioni</small>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Sezione Corso di Lingue (Inglese) -->
+      <div class="sidebar-section language-options-card" id="language-options-card" style="display: none;">
+        <label>🇬🇧 Opzioni Tutor Inglese:</label>
+        <div class="lang-setting-item">
+          <label class="sub-label">Livello CEFR:</label>
+          <select id="lang-level-select" class="form-select">
+            <option value="A1 (Principiante assoluto)">A1 - Principiante (con supporto italiano)</option>
+            <option value="A2 (Elementare)">A2 - Elementare (frasi semplici)</option>
+            <option value="B1 (Intermedio)" selected>B1 - Intermedio (100% inglese)</option>
+            <option value="B2 (Intermedio Avanzato)">B2 - Intermedio Avanzato</option>
+            <option value="C1 (Fluente / Accademico)">C1 - Fluente & Accademico</option>
+            <option value="Business English">💼 Business & Colloqui</option>
+          </select>
+        </div>
+        <div class="lang-setting-item">
+          <label class="sub-label">Focus Lezione:</label>
+          <select id="lang-focus-select" class="form-select">
+            <option value="Conversazione Libera & Fluency" selected>🗣️ Conversazione Libera</option>
+            <option value="Pronuncia & Shadowing (Ripetizione)">🎙️ Pronuncia & Ripetizione</option>
+            <option value="Grammatica, Phrasal Verbs & Errori">📚 Grammatica & Phrasal Verbs</option>
+            <option value="Simulazione Colloquio di Lavoro">💼 Simulazione Colloquio</option>
+            <option value="Situazioni di Viaggio & Vita Quotidiana">✈️ Viaggi & Vita Quotidiana</option>
+          </select>
+        </div>
+        <div class="lang-setting-item">
+          <label class="sub-label">Accento Tutor:</label>
+          <select id="lang-accent-select" class="form-select">
+            <option value="en-US-ChristopherNeural" selected>🇺🇸 American (Christopher)</option>
+            <option value="en-US-JennyNeural">🇺🇸 American (Jenny)</option>
+            <option value="en-GB-RyanNeural">🇬🇧 British (Ryan - Oxford)</option>
+            <option value="en-GB-SoniaNeural">🇬🇧 British (Sonia)</option>
+          </select>
+        </div>
+        <div class="lang-setting-item">
+          <label class="sub-label">Microfono:</label>
+          <select id="lang-mic-select" class="form-select">
+            <option value="en-US" selected>🇬🇧 Ascolta in Inglese</option>
+            <option value="it-IT">🇮🇹 Ascolta in Italiano</option>
+          </select>
         </div>
       </div>
 
@@ -226,6 +275,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=4"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>
