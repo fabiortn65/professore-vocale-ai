@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Professore Vocale AI - Studio, Feynman & Drive</title>
-  <link rel="stylesheet" href="/static/style.css?v=6">
+  <link rel="stylesheet" href="/static/style.css?v=7">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -12,13 +12,16 @@
 <body>
   <div class="app-layout">
     <!-- Sidebar / Info Panel -->
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-icon">🎓</div>
-        <div class="brand-text">
-          <h1>Professore Vocale AI</h1>
-          <span class="badge">Metodo Feynman & Drive</span>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-top-bar">
+        <div class="brand">
+          <div class="brand-icon">🎓</div>
+          <div class="brand-text">
+            <h1>Professore Vocale AI</h1>
+            <span class="badge">Metodo Feynman & Drive</span>
+          </div>
         </div>
+        <button class="sidebar-collapse-btn" id="btn-collapse-sidebar" title="Nascondi barra laterale">◀</button>
       </div>
 
       <!-- Sezione Progetti di Studio -->
@@ -161,10 +164,12 @@
     <main class="main-content">
       <header class="main-header">
         <div class="header-left">
+          <button class="sidebar-expand-btn" id="btn-expand-sidebar" title="Apri barra laterale" style="display: none;">☰</button>
           <h2 id="current-mode-title">Modalità Spiegazione & Tecnica di Feynman</h2>
           <span class="status-indicator ready" id="system-status-indicator">Sistema Pronto</span>
         </div>
         <div class="header-right">
+          <button class="theme-toggle-btn" id="btn-theme-toggle" title="Cambia tema Chiaro/Scuro">🌙</button>
           <label class="toggle-container">
             <input type="checkbox" id="auto-speak-toggle" checked>
             <span class="toggle-slider"></span>
@@ -335,6 +340,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=6"></script>
+  <script src="/static/app.js?v=7"></script>
 </body>
 </html>

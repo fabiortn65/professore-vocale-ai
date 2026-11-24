@@ -1017,6 +1017,47 @@ btnSaveSettings.addEventListener('click', () => {
   alert('Tutte le impostazioni, voci e provider sono stati salvati!');
 });
 
+// ==========================================
+// Sidebar Collassabile & Tema Chiaro/Scuro
+// ==========================================
+const sidebar = document.getElementById('sidebar');
+const btnCollapseSidebar = document.getElementById('btn-collapse-sidebar');
+const btnExpandSidebar = document.getElementById('btn-expand-sidebar');
+const btnThemeToggle = document.getElementById('btn-theme-toggle');
+
+if (btnCollapseSidebar && btnExpandSidebar) {
+  btnCollapseSidebar.addEventListener('click', () => {
+    sidebar.classList.add('collapsed');
+    btnExpandSidebar.style.display = 'flex';
+  });
+
+  btnExpandSidebar.addEventListener('click', () => {
+    sidebar.classList.remove('collapsed');
+    btnExpandSidebar.style.display = 'none';
+  });
+}
+
+// Gestione Tema (Default: Splendido Chiaro Accademico)
+function initTheme() {
+  const savedTheme = localStorage.getItem('theme') || 'light';
+  if (savedTheme === 'dark') {
+    document.body.classList.add('dark-mode');
+    if (btnThemeToggle) btnThemeToggle.textContent = '☀️';
+  } else {
+    document.body.classList.remove('dark-mode');
+    if (btnThemeToggle) btnThemeToggle.textContent = '🌙';
+  }
+}
+
+if (btnThemeToggle) {
+  btnThemeToggle.addEventListener('click', () => {
+    const isDark = document.body.classList.toggle('dark-mode');
+    btnThemeToggle.textContent = isDark ? '☀️' : '🌙';
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  });
+}
+
 // All'avvio dell'applicazione
+initTheme();
 fetchProjects();
 checkDriveStatus();
