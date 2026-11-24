@@ -52,7 +52,7 @@ class TTSRequest(BaseModel):
     text: str
     voice: Optional[str] = "it-IT-DiegoNeural"
     rate: Optional[str] = "+0%"
-    pitch: Optional[str] = "-3Hz"
+    pitch: Optional[str] = "-30Hz"
     provider: Optional[str] = "edge"
     eleven_key: Optional[str] = None
     eleven_voice_id: Optional[str] = None
@@ -136,7 +136,7 @@ async def tts_stream_get(
     text: str,
     voice: Optional[str] = "it-IT-DiegoNeural",
     rate: Optional[str] = "+0%",
-    pitch: Optional[str] = "-3Hz",
+    pitch: Optional[str] = "-30Hz",
     provider: Optional[str] = "edge",
     eleven_key: Optional[str] = None,
     eleven_voice_id: Optional[str] = None,
@@ -191,12 +191,19 @@ async def tts_stream_get(
 
         # Provider Predefinito: Edge-TTS con Pitch regolabile per Tono Caldo
         voice_to_use = voice or "it-IT-DiegoNeural"
-        communicate = edge_tts.Communicate(clean_text, voice=voice_to_use, rate=rate or "+0%", pitch=pitch or "-3Hz")
+        effective_pitch = pitch or "-30Hz"
+        communicate = edge_tts.Communicate(clean_text, voice=voice_to_use, rate=rate or "+0%", pitch=effective_pitch)
         
         async def audio_generator():
-            async for chunk in communicate.stream():
-                if chunk["type"] == "audio":
-                    yield chunk["data"]
+            try:
+                async for chunk in communicate.stream():
+                    if chunk["type"] == "audio":
+                        yield chunk["data"]
+            except Exception as stream_err:
+                fallback_comm = edge_tts.Communicate(clean_text, voice=voice_to_use, rate=rate or "+0%")
+                async for chunk in fallback_comm.stream():
+                    if chunk["type"] == "audio":
+                        yield chunk["data"]
 
         return StreamingResponse(
             audio_generator(),

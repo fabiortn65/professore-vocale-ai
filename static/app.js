@@ -22,7 +22,7 @@ const state = {
   elevenVoiceId: localStorage.getItem('eleven_voice_id') || '21m00Tcm4TlvDq8ikWAM',
   customVoiceId: localStorage.getItem('custom_voice_id') || '',
   personality: localStorage.getItem('tutor_personality') || 'barbero',
-  voicePitch: localStorage.getItem('voice_pitch') || '-3Hz'
+  voicePitch: (localStorage.getItem('voice_pitch') && localStorage.getItem('voice_pitch') !== '-3Hz') ? localStorage.getItem('voice_pitch') : '-30Hz'
 };
 
 let currentAudio = null;
@@ -1247,6 +1247,48 @@ btnSettings.addEventListener('click', async () => {
 });
 
 btnCloseModal.addEventListener('click', () => settingsModal.classList.remove('active'));
+
+const btnPreviewVoice = document.getElementById('btn-preview-voice');
+const previewVoiceStatus = document.getElementById('preview-voice-status');
+
+if (btnPreviewVoice) {
+  btnPreviewVoice.addEventListener('click', async () => {
+    const selectedVoice = voiceSelect ? voiceSelect.value : state.neuralVoice;
+    const selectedPitch = voicePitchSelect ? voicePitchSelect.value : state.voicePitch;
+    const selectedRate = voiceRateInput ? parseFloat(voiceRateInput.value) : state.voiceRate;
+    const ratePercent = Math.round((selectedRate - 1.0) * 100);
+    const rateStr = ratePercent >= 0 ? `+${ratePercent}%` : `${ratePercent}%`;
+
+    previewVoiceStatus.textContent = 'Caricamento anteprima...';
+    btnPreviewVoice.disabled = true;
+
+    try {
+      stopSpeaking();
+      const sampleText = "Ascolta questo passaggio. Questa è una prova di tonalità calda per il professore vocale. Come ti sembra?";
+      const previewUrl = `/api/tts-stream?text=${encodeURIComponent(sampleText)}&voice=${encodeURIComponent(selectedVoice)}&rate=${encodeURIComponent(rateStr)}&pitch=${encodeURIComponent(selectedPitch)}&provider=edge&_t=${Date.now()}`;
+      
+      const audio = new Audio(previewUrl);
+      currentAudio = audio;
+      audio.onplay = () => {
+        previewVoiceStatus.textContent = '🔊 In ascolto...';
+      };
+      audio.onended = () => {
+        previewVoiceStatus.textContent = '';
+        btnPreviewVoice.disabled = false;
+        stopSpeaking();
+      };
+      audio.onerror = (e) => {
+        console.warn('Errore anteprima audio:', e);
+        previewVoiceStatus.textContent = '⚠️ Errore riproduzione';
+        btnPreviewVoice.disabled = false;
+      };
+      await audio.play();
+    } catch (e) {
+      previewVoiceStatus.textContent = '';
+      btnPreviewVoice.disabled = false;
+    }
+  });
+}
 
 voiceRateInput.addEventListener('input', (e) => {
   rateValue.textContent = `${parseFloat(e.target.value).toFixed(1)}x`;

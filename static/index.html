@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Professore Vocale AI - Studio, Feynman & Drive</title>
-  <link rel="stylesheet" href="/static/style.css?v=8">
+  <link rel="stylesheet" href="/static/style.css?v=25">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -264,15 +264,21 @@
         </div>
 
         <div class="form-group">
-          <label for="voice-pitch-select">Calore & Tonalità della Voce:</label>
+          <label for="voice-pitch-select">Calore & Tonalità della Voce (Pitch):</label>
           <select id="voice-pitch-select" class="form-select">
-            <option value="-5Hz">☕ Tono Molto Caldo & Profondo (-5Hz)</option>
-            <option value="-3Hz" selected>🎙️ Tono Caldo & Naturale (-3Hz - Consigliato)</option>
-            <option value="-1Hz">🗣️ Tono Morbido (-1Hz)</option>
+            <option value="-45Hz">☕ Tono Molto Caldo & Profondo (-45Hz)</option>
+            <option value="-30Hz" selected>🎙️ Tono Caldo & Naturale (-30Hz - Consigliato)</option>
+            <option value="-15Hz">🗣️ Tono Morbido (-15Hz)</option>
             <option value="+0Hz">⚖️ Tono Standard / Neutro (+0Hz)</option>
-            <option value="+3Hz">✨ Tono Brillante & Vivace (+3Hz)</option>
+            <option value="+25Hz">✨ Tono Brillante & Vivace (+25Hz)</option>
           </select>
-          <small>Un tono leggermente ribassato (-3Hz/-5Hz) dona alla voce un timbro più avvolgente, caldo e acustico.</small>
+          <div style="display: flex; gap: 8px; margin-top: 6px; align-items: center;">
+            <button type="button" class="secondary-btn action-sm" id="btn-preview-voice" style="display: flex; align-items: center; gap: 6px;">
+              <span>🔊</span> Ascolta Anteprima Tono
+            </button>
+            <span id="preview-voice-status" class="small-status-text"></span>
+          </div>
+          <small>La tonalità ribassata (-30Hz / -45Hz) conferisce alla voce un timbro baritonale caldo, avvolgente e radiofonico.</small>
         </div>
 
         <!-- Sezione Provider Voce & ElevenLabs -->
@@ -398,6 +404,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
-  <script src="/static/app.js?v=9"></script>
+  <script src="/static/app.js?v=25"></script>
 </body>
 </html>
