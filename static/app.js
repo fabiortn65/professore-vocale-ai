@@ -1456,3 +1456,13 @@ initTheme();
 fetchProjects();
 fetchCustomVoices();
 checkDriveStatus();
+
+// Esponi per il tour guidato e moduli esterni
+window.speakText = speakText;
+window.stopSpeaking = stopSpeaking;
+window.expandSidebar = () => {
+  if (sidebar && sidebar.classList.contains('collapsed')) {
+    sidebar.classList.remove('collapsed');
+    if (btnExpandSidebar) btnExpandSidebar.style.display = 'none';
+  }
+};

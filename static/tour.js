@@ -1,0 +1,298 @@
+// ============================================================
+// Professore Vocale AI - Tour Vocale Guidato Interattivo
+// ============================================================
+
+(function () {
+  const TOUR_STORAGE_KEY = 'prof_tour_completed';
+
+  const TOUR_STEPS = [
+    {
+      target: null, // Centro schermo
+      title: "🎓 Benvenuto in Professore Vocale AI!",
+      badge: "Passo 1 di 5 • Benvenuto",
+      html: `Sono il tuo <strong>tutor accademico personale</strong>. Ti mostro in un minuto i comandi chiave per studiare, ripetere ed essere interrogato a voce.`,
+      speech: "Benvenuto in Professore Vocale AI! Sono il tuo tutor accademico personale. Ti mostro in un minuto i comandi chiave per studiare, ripetere ed essere interrogato a voce."
+    },
+    {
+      target: ".project-card",
+      action: () => window.expandSidebar && window.expandSidebar(),
+      title: "📂 Sessioni & Caricamento Dispense",
+      badge: "Passo 2 di 5 • I tuoi Materiali",
+      html: `In questa colonna puoi creare sessioni dedicate e <strong>caricare le tue slide, dispense o appunti in PDF</strong>. Il professore si atterrà fedelmente al tuo programma di studio!`,
+      speech: "In questa colonna a sinistra puoi creare sessioni di studio e caricare slide, dispense o appunti in PDF. Spiegherò e interrogherò basandomi fedelmente sul tuo materiale."
+    },
+    {
+      target: ".mode-selector",
+      action: () => window.expandSidebar && window.expandSidebar(),
+      title: "🧠 Modalità: Feynman vs Interrogazione",
+      badge: "Passo 3 di 5 • Metodo Didattico",
+      html: `<ul>
+        <li><strong>Spiegazione Feynman:</strong> ti spiego un concetto alla volta con analogie concrete e ti chiedo di rispiegarmelo a parole tue.</li>
+        <li><strong>Quiz & Interrogazione:</strong> ti pongo domande d'esame a sorpresa e valuto la tua risposta con voto e correzione.</li>
+      </ul>`,
+      speech: "Scegli come preferisci studiare: con la Spiegazione Feynman ti insegnerò un concetto alla volta chiedendoti di rispiegarmelo, mentre con Interrogazione ti farò vere domande d'esame con voto finale."
+    },
+    {
+      target: "#personalitySelect",
+      fallbackTarget: ".voice-tone-card",
+      action: () => window.expandSidebar && window.expandSidebar(),
+      title: "🌟 Personalità & Calore Vocale",
+      badge: "Passo 4 di 5 • Stile & Timbro",
+      html: `Scegli il docente ideale per te: <em>Divulgatore appassionato alla Barbero</em>, <em>Docente rigoroso da esame</em>, o <em>Tutor empatico</em>. Puoi anche impostare un <strong>timbro caldo e profondo</strong> per un ascolto confortevole.`,
+      speech: "Nella barra laterale puoi anche scegliere la mia personalità didattica e regolare il calore della mia voce per rendere l'ascolto naturale e rilassante."
+    },
+    {
+      target: "#btn-mic",
+      title: "🎙️ Il Microfono: Parla a Voce Alta!",
+      badge: "Passo 5 di 5 • Interazione Vocale",
+      html: `Ed ecco il comando fondamentale: <strong>tocca il grande microfono in basso</strong> (o premi Spazio) e rispondi a voce. Ascolterò le tue parole e ti risponderò a voce in tempo reale!`,
+      speech: "Ed ecco il comando fondamentale: tocca il grande microfono in basso e parla normalmente a voce alta. Ascolterò le tue parole e ti risponderò a voce in tempo reale. Tocca Inizia per cominciare!"
+    }
+  ];
+
+  let currentStepIndex = 0;
+  let voiceEnabled = true;
+  let tourOverlay = null;
+
+  function createTourElements() {
+    if (document.getElementById('tour-overlay-container')) return;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'tour-overlay-container';
+    overlay.className = 'tour-overlay-container';
+    overlay.innerHTML = `
+      <div class="tour-backdrop" id="tour-backdrop"></div>
+      <div class="tour-spotlight" id="tour-spotlight"></div>
+      <div class="tour-card" id="tour-card" role="dialog" aria-modal="true">
+        <div class="tour-card-header">
+          <span class="tour-badge" id="tour-badge">Passo 1 di 5</span>
+          <div class="tour-header-actions">
+            <button class="tour-voice-toggle-btn" id="tour-voice-toggle" title="Attiva/Disattiva voce narrante">🔊 Voce ON</button>
+            <button class="tour-close-btn" id="tour-btn-close" title="Esci dalla guida">&times;</button>
+          </div>
+        </div>
+        <div class="tour-card-body">
+          <h3 class="tour-title" id="tour-title"></h3>
+          <div class="tour-content" id="tour-content"></div>
+        </div>
+        <div class="tour-card-footer">
+          <button class="tour-btn-link" id="tour-btn-skip">Salta guida</button>
+          <div class="tour-nav-btns">
+            <button class="tour-btn-secondary" id="tour-btn-prev">⬅ Indietro</button>
+            <button class="tour-btn-primary" id="tour-btn-next">Avanti ➔</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(overlay);
+    tourOverlay = overlay;
+
+    // Event listeners dei pulsanti
+    document.getElementById('tour-btn-close').addEventListener('click', closeTour);
+    document.getElementById('tour-btn-skip').addEventListener('click', closeTour);
+    document.getElementById('tour-backdrop').addEventListener('click', closeTour);
+    document.getElementById('tour-btn-prev').addEventListener('click', prevStep);
+    document.getElementById('tour-btn-next').addEventListener('click', nextStep);
+
+    const voiceBtn = document.getElementById('tour-voice-toggle');
+    voiceBtn.addEventListener('click', () => {
+      voiceEnabled = !voiceEnabled;
+      voiceBtn.textContent = voiceEnabled ? '🔊 Voce ON' : '🔇 Voce MUTA';
+      voiceBtn.classList.toggle('muted', !voiceEnabled);
+      if (!voiceEnabled && window.stopSpeaking) {
+        window.stopSpeaking();
+      } else if (voiceEnabled) {
+        playCurrentStepAudio();
+      }
+    });
+
+    // Tasti rapidi da tastiera
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', updateSpotlightPosition);
+    window.addEventListener('scroll', updateSpotlightPosition, true);
+  }
+
+  function handleKeyDown(e) {
+    if (!tourOverlay || !tourOverlay.classList.contains('active')) return;
+    if (e.key === 'Escape') {
+      closeTour();
+    } else if (e.key === 'ArrowRight') {
+      nextStep();
+    } else if (e.key === 'ArrowLeft') {
+      prevStep();
+    }
+  }
+
+  function openTour(startFromBeginning = true) {
+    createTourElements();
+    if (startFromBeginning) currentStepIndex = 0;
+    tourOverlay.classList.add('active');
+    document.body.classList.add('tour-active');
+    renderStep(currentStepIndex);
+  }
+
+  function closeTour() {
+    if (window.stopSpeaking) window.stopSpeaking();
+    if (tourOverlay) {
+      tourOverlay.classList.remove('active');
+      document.body.classList.remove('tour-active');
+    }
+    localStorage.setItem(TOUR_STORAGE_KEY, 'true');
+  }
+
+  function nextStep() {
+    if (currentStepIndex < TOUR_STEPS.length - 1) {
+      currentStepIndex++;
+      renderStep(currentStepIndex);
+    } else {
+      closeTour();
+    }
+  }
+
+  function prevStep() {
+    if (currentStepIndex > 0) {
+      currentStepIndex--;
+      renderStep(currentStepIndex);
+    }
+  }
+
+  function playCurrentStepAudio() {
+    if (!voiceEnabled) return;
+    const step = TOUR_STEPS[currentStepIndex];
+    if (step && step.speech && window.speakText) {
+      window.speakText(step.speech, true);
+    }
+  }
+
+  function renderStep(index) {
+    const step = TOUR_STEPS[index];
+    if (!step) return;
+
+    if (typeof step.action === 'function') {
+      try { step.action(); } catch (e) {}
+    }
+
+    document.getElementById('tour-badge').textContent = step.badge;
+    document.getElementById('tour-title').textContent = step.title;
+    document.getElementById('tour-content').innerHTML = step.html;
+
+    const prevBtn = document.getElementById('tour-btn-prev');
+    const nextBtn = document.getElementById('tour-btn-next');
+
+    prevBtn.style.display = index === 0 ? 'none' : 'inline-flex';
+    nextBtn.textContent = index === TOUR_STEPS.length - 1 ? '🚀 Inizia a Studiare!' : 'Avanti ➔';
+
+    updateSpotlightPosition();
+
+    // Riproduci voce con piccolo delay per permettere all'utente di orientarsi
+    if (window.stopSpeaking) window.stopSpeaking();
+    setTimeout(() => {
+      playCurrentStepAudio();
+    }, 200);
+  }
+
+  function updateSpotlightPosition() {
+    if (!tourOverlay || !tourOverlay.classList.contains('active')) return;
+
+    const step = TOUR_STEPS[currentStepIndex];
+    const spotlight = document.getElementById('tour-spotlight');
+    const card = document.getElementById('tour-card');
+
+    let targetEl = null;
+    if (step.target) {
+      targetEl = document.querySelector(step.target);
+      if (!targetEl && step.fallbackTarget) {
+        targetEl = document.querySelector(step.fallbackTarget);
+      }
+    }
+
+    if (targetEl && targetEl.offsetParent !== null) {
+      // Elemento presente e visibile
+      const rect = targetEl.getBoundingClientRect();
+      const padding = 8;
+
+      spotlight.style.display = 'block';
+      spotlight.style.top = `${Math.max(4, rect.top - padding)}px`;
+      spotlight.style.left = `${Math.max(4, rect.left - padding)}px`;
+      spotlight.style.width = `${rect.width + padding * 2}px`;
+      spotlight.style.height = `${rect.height + padding * 2}px`;
+      spotlight.style.borderRadius = '16px';
+
+      // Posiziona la card in modo intelligente
+      positionCardNearTarget(rect, card);
+    } else {
+      // Centro dello schermo (Welcome o fallback)
+      spotlight.style.display = 'none';
+      card.style.top = '50%';
+      card.style.left = '50%';
+      card.style.transform = 'translate(-50%, -50%)';
+    }
+  }
+
+  function positionCardNearTarget(targetRect, card) {
+    const cardWidth = Math.min(420, window.innerWidth - 32);
+    card.style.width = `${cardWidth}px`;
+
+    const spaceRight = window.innerWidth - targetRect.right;
+    const spaceLeft = targetRect.left;
+    const spaceBottom = window.innerHeight - targetRect.bottom;
+    const spaceTop = targetRect.top;
+
+    let left = targetRect.right + 20;
+    let top = targetRect.top;
+
+    if (window.innerWidth <= 768) {
+      // Su mobile, metti sotto o sopra al target
+      if (spaceBottom >= 280) {
+        left = 16;
+        top = targetRect.bottom + 16;
+      } else {
+        left = 16;
+        top = Math.max(16, targetRect.top - 280);
+      }
+      card.style.left = `${left}px`;
+      card.style.top = `${top}px`;
+      card.style.transform = 'none';
+      return;
+    }
+
+    // Su desktop: prova a destra, poi a sinistra, poi sotto
+    if (spaceRight >= cardWidth + 30) {
+      left = targetRect.right + 20;
+      top = Math.min(window.innerHeight - 340, Math.max(20, targetRect.top));
+    } else if (spaceLeft >= cardWidth + 30) {
+      left = targetRect.left - cardWidth - 20;
+      top = Math.min(window.innerHeight - 340, Math.max(20, targetRect.top));
+    } else if (spaceBottom >= 260) {
+      left = Math.max(20, Math.min(window.innerWidth - cardWidth - 20, targetRect.left));
+      top = targetRect.bottom + 16;
+    } else {
+      left = Math.max(20, Math.min(window.innerWidth - cardWidth - 20, targetRect.left));
+      top = Math.max(20, targetRect.top - 260);
+    }
+
+    card.style.left = `${left}px`;
+    card.style.top = `${top}px`;
+    card.style.transform = 'none';
+  }
+
+  // Inizializzazione automatica
+  document.addEventListener('DOMContentLoaded', () => {
+    const startTourBtn = document.getElementById('btn-start-tour');
+    if (startTourBtn) {
+      startTourBtn.addEventListener('click', () => openTour(true));
+    }
+
+    // Se l'utente non ha mai visto il tour, suggeriscilo dopo 1.5 secondi
+    const hasSeenTour = localStorage.getItem(TOUR_STORAGE_KEY);
+    if (!hasSeenTour) {
+      setTimeout(() => {
+        openTour(true);
+      }, 1200);
+    }
+  });
+
+  // Esponi per avvio manuale da console o altri bottoni
+  window.startVoiceTour = openTour;
+})();
