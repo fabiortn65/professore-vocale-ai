@@ -15,7 +15,11 @@
     },
     {
       target: ".project-card",
-      action: () => window.expandSidebar && window.expandSidebar(),
+      action: () => {
+        if (window.expandSidebar) window.expandSidebar();
+        const el = document.querySelector('.project-card');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      },
       title: "📂 Sessioni & Caricamento Dispense",
       badge: "Passo 2 di 5 • I tuoi Materiali",
       html: `In questa colonna puoi creare sessioni dedicate e <strong>caricare le tue slide, dispense o appunti in PDF</strong>. Il professore si atterrà fedelmente al tuo programma di studio!`,
@@ -23,7 +27,11 @@
     },
     {
       target: ".mode-selector",
-      action: () => window.expandSidebar && window.expandSidebar(),
+      action: () => {
+        if (window.expandSidebar) window.expandSidebar();
+        const el = document.querySelector('.mode-selector');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      },
       title: "🧠 Modalità: Feynman vs Interrogazione",
       badge: "Passo 3 di 5 • Metodo Didattico",
       html: `<ul>
@@ -33,9 +41,13 @@
       speech: "Scegli come preferisci studiare: con la Spiegazione Feynman ti insegnerò un concetto alla volta chiedendoti di rispiegarmelo, mentre con Interrogazione ti farò vere domande d'esame con voto finale."
     },
     {
-      target: "#personalitySelect",
-      fallbackTarget: ".voice-tone-card",
-      action: () => window.expandSidebar && window.expandSidebar(),
+      target: "#personality-select",
+      fallbackTarget: "#quick-pitch-select",
+      action: () => {
+        if (window.expandSidebar) window.expandSidebar();
+        const el = document.getElementById('personality-select') || document.getElementById('quick-pitch-select');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      },
       title: "🌟 Personalità & Calore Vocale",
       badge: "Passo 4 di 5 • Stile & Timbro",
       html: `Scegli il docente ideale per te: <em>Divulgatore appassionato alla Barbero</em>, <em>Docente rigoroso da esame</em>, o <em>Tutor empatico</em>. Puoi anche impostare un <strong>timbro caldo e profondo</strong> per un ascolto confortevole.`,
@@ -43,6 +55,10 @@
     },
     {
       target: "#btn-mic",
+      action: () => {
+        const el = document.getElementById('btn-mic');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      },
       title: "🎙️ Il Microfono: Parla a Voce Alta!",
       badge: "Passo 5 di 5 • Interazione Vocale",
       html: `Ed ecco il comando fondamentale: <strong>tocca il grande microfono in basso</strong> (o premi Spazio) e rispondi a voce. Ascolterò le tue parole e ti risponderò a voce in tempo reale!`,
@@ -205,6 +221,9 @@
     nextBtn.textContent = index === TOUR_STEPS.length - 1 ? '🚀 Inizia a Studiare!' : 'Avanti ➔';
 
     updateSpotlightPosition();
+    setTimeout(() => {
+      updateSpotlightPosition();
+    }, 150);
 
     // Riproduci voce con piccolo delay per permettere all'utente di orientarsi
     if (window.stopSpeaking) window.stopSpeaking();
