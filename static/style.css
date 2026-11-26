@@ -1198,44 +1198,74 @@ body.dark-mode .map-modal-body {
   display: none;
   position: fixed;
   inset: 0;
-  z-index: 99999;
-  pointer-events: auto;
+  z-index: 10000;
+  pointer-events: none;
 }
 
 .tour-overlay-container.active {
   display: block;
 }
 
-.tour-backdrop {
+.tour-svg-mask {
   position: fixed;
   inset: 0;
-  background: rgba(10, 15, 30, 0.78);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
-  z-index: 1;
+  width: 100vw;
+  height: 100vh;
+  z-index: 10001;
+  pointer-events: none;
 }
 
-.tour-spotlight {
-  position: fixed;
-  z-index: 2;
-  box-shadow: 0 0 0 9999px rgba(10, 15, 30, 0.78), 0 0 24px rgba(56, 189, 248, 0.65);
-  border: 2px solid var(--accent-cyan);
+#tour-svg-backdrop {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+#tour-mask-border {
+  filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.95)) drop-shadow(0 0 4px #ffffff);
+  animation: tour-pulse-border 2s infinite ease-in-out;
   pointer-events: none;
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+@keyframes tour-pulse-border {
+  0%, 100% {
+    stroke: #38bdf8;
+    stroke-width: 3.5px;
+  }
+  50% {
+    stroke: #818cf8;
+    stroke-width: 5px;
+  }
+}
+
+/* Evidenziazione ed ingrandimento dell'elemento reale target */
+.tour-active-element {
+  position: relative !important;
+  z-index: 10002 !important;
+  transform: scale(1.09) !important;
+  transform-origin: center center !important;
+  filter: brightness(1.28) contrast(1.1) drop-shadow(0 0 20px rgba(56, 189, 248, 0.85)) !important;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.3s ease !important;
+}
+
+/* Se è il microfono o pulsanti circolari, ingrandimento speciale */
+.mic-button.tour-active-element {
+  transform: scale(1.22) !important;
+  box-shadow: 0 0 40px rgba(56, 189, 248, 0.95), 0 0 75px rgba(99, 102, 241, 0.8) !important;
 }
 
 .tour-card {
   position: fixed;
-  z-index: 3;
+  z-index: 10020;
+  pointer-events: auto;
   width: 400px;
   max-width: calc(100vw - 32px);
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 18px;
-  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.12);
   padding: 22px;
   color: var(--text-main);
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  transition: all 0.35s cubic-bezier(0.25, 0.8, 0.25, 1);
   display: flex;
   flex-direction: column;
   gap: 14px;

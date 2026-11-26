@@ -53,6 +53,15 @@
   let currentStepIndex = 0;
   let voiceEnabled = true;
   let tourOverlay = null;
+  let currentHighlightedEl = null;
+
+  function clearHighlight() {
+    if (currentHighlightedEl) {
+      currentHighlightedEl.classList.remove('tour-active-element');
+      currentHighlightedEl = null;
+    }
+    document.querySelectorAll('.tour-active-element').forEach(el => el.classList.remove('tour-active-element'));
+  }
 
   function createTourElements() {
     if (document.getElementById('tour-overlay-container')) return;
@@ -61,8 +70,17 @@
     overlay.id = 'tour-overlay-container';
     overlay.className = 'tour-overlay-container';
     overlay.innerHTML = `
-      <div class="tour-backdrop" id="tour-backdrop"></div>
-      <div class="tour-spotlight" id="tour-spotlight"></div>
+      <svg class="tour-svg-mask" id="tour-svg-mask" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <mask id="tour-mask-cutout">
+            <rect width="100%" height="100%" fill="white" />
+            <rect id="tour-mask-hole" x="-9999" y="-9999" width="0" height="0" rx="16" ry="16" fill="black" />
+          </mask>
+        </defs>
+        <rect id="tour-svg-backdrop" width="100%" height="100%" fill="rgba(10, 15, 30, 0.78)" mask="url(#tour-mask-cutout)" />
+        <rect id="tour-mask-border" x="-9999" y="-9999" width="0" height="0" rx="16" ry="16" fill="none" stroke="#38bdf8" stroke-width="3" style="display: none;" />
+      </svg>
+
       <div class="tour-card" id="tour-card" role="dialog" aria-modal="true">
         <div class="tour-card-header">
           <span class="tour-badge" id="tour-badge">Passo 1 di 5</span>
@@ -91,7 +109,7 @@
     // Event listeners dei pulsanti
     document.getElementById('tour-btn-close').addEventListener('click', closeTour);
     document.getElementById('tour-btn-skip').addEventListener('click', closeTour);
-    document.getElementById('tour-backdrop').addEventListener('click', closeTour);
+    document.getElementById('tour-svg-backdrop').addEventListener('click', closeTour);
     document.getElementById('tour-btn-prev').addEventListener('click', prevStep);
     document.getElementById('tour-btn-next').addEventListener('click', nextStep);
 
@@ -134,6 +152,7 @@
 
   function closeTour() {
     if (window.stopSpeaking) window.stopSpeaking();
+    clearHighlight();
     if (tourOverlay) {
       tourOverlay.classList.remove('active');
       document.body.classList.remove('tour-active');
@@ -169,6 +188,8 @@
     const step = TOUR_STEPS[index];
     if (!step) return;
 
+    clearHighlight();
+
     if (typeof step.action === 'function') {
       try { step.action(); } catch (e) {}
     }
@@ -196,7 +217,8 @@
     if (!tourOverlay || !tourOverlay.classList.contains('active')) return;
 
     const step = TOUR_STEPS[currentStepIndex];
-    const spotlight = document.getElementById('tour-spotlight');
+    const maskHole = document.getElementById('tour-mask-hole');
+    const maskBorder = document.getElementById('tour-mask-border');
     const card = document.getElementById('tour-card');
 
     let targetEl = null;
@@ -208,22 +230,43 @@
     }
 
     if (targetEl && targetEl.offsetParent !== null) {
-      // Elemento presente e visibile
-      const rect = targetEl.getBoundingClientRect();
-      const padding = 8;
+      // Elemento presente e visibile: ingrandisci e rendi perfettamente visibile
+      targetEl.classList.add('tour-active-element');
+      currentHighlightedEl = targetEl;
 
-      spotlight.style.display = 'block';
-      spotlight.style.top = `${Math.max(4, rect.top - padding)}px`;
-      spotlight.style.left = `${Math.max(4, rect.left - padding)}px`;
-      spotlight.style.width = `${rect.width + padding * 2}px`;
-      spotlight.style.height = `${rect.height + padding * 2}px`;
-      spotlight.style.borderRadius = '16px';
+      try {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (e) {}
+
+      const rect = targetEl.getBoundingClientRect();
+      const padding = 12;
+      const x = Math.max(4, rect.left - padding);
+      const y = Math.max(4, rect.top - padding);
+      const w = rect.width + padding * 2;
+      const h = rect.height + padding * 2;
+
+      // Aggiorna la maschera SVG: buco 100% trasparente (nessuna oscurità sopra!)
+      maskHole.setAttribute('x', x);
+      maskHole.setAttribute('y', y);
+      maskHole.setAttribute('width', w);
+      maskHole.setAttribute('height', h);
+
+      maskBorder.setAttribute('x', x);
+      maskBorder.setAttribute('y', y);
+      maskBorder.setAttribute('width', w);
+      maskBorder.setAttribute('height', h);
+      maskBorder.style.display = 'block';
 
       // Posiziona la card in modo intelligente
       positionCardNearTarget(rect, card);
     } else {
       // Centro dello schermo (Welcome o fallback)
-      spotlight.style.display = 'none';
+      maskHole.setAttribute('x', -9999);
+      maskHole.setAttribute('y', -9999);
+      maskHole.setAttribute('width', 0);
+      maskHole.setAttribute('height', 0);
+      maskBorder.style.display = 'none';
+
       card.style.top = '50%';
       card.style.left = '50%';
       card.style.transform = 'translate(-50%, -50%)';
@@ -239,14 +282,14 @@
     const spaceBottom = window.innerHeight - targetRect.bottom;
     const spaceTop = targetRect.top;
 
-    let left = targetRect.right + 20;
+    let left = targetRect.right + 24;
     let top = targetRect.top;
 
     if (window.innerWidth <= 768) {
       // Su mobile, metti sotto o sopra al target
       if (spaceBottom >= 280) {
         left = 16;
-        top = targetRect.bottom + 16;
+        top = targetRect.bottom + 20;
       } else {
         left = 16;
         top = Math.max(16, targetRect.top - 280);
@@ -259,14 +302,14 @@
 
     // Su desktop: prova a destra, poi a sinistra, poi sotto
     if (spaceRight >= cardWidth + 30) {
-      left = targetRect.right + 20;
+      left = targetRect.right + 24;
       top = Math.min(window.innerHeight - 340, Math.max(20, targetRect.top));
     } else if (spaceLeft >= cardWidth + 30) {
-      left = targetRect.left - cardWidth - 20;
+      left = targetRect.left - cardWidth - 24;
       top = Math.min(window.innerHeight - 340, Math.max(20, targetRect.top));
     } else if (spaceBottom >= 260) {
       left = Math.max(20, Math.min(window.innerWidth - cardWidth - 20, targetRect.left));
-      top = targetRect.bottom + 16;
+      top = targetRect.bottom + 20;
     } else {
       left = Math.max(20, Math.min(window.innerWidth - cardWidth - 20, targetRect.left));
       top = Math.max(20, targetRect.top - 260);
