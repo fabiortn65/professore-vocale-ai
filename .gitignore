@@ -35,6 +35,10 @@ wheels/
 # Uploads & local study notes
 uploads/
 saved_notes/
+projects/*
+!projects/.gitkeep
+custom_voices/*
+!custom_voices/.gitkeep
 
 # IDE & OS
 .vscode/
