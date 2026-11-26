@@ -9,9 +9,9 @@
     {
       target: null, // Centro schermo
       title: "🎓 Benvenuto in Professore Vocale AI!",
-      badge: "Passo 1 di 5 • Benvenuto",
-      html: `Sono il tuo <strong>tutor accademico personale</strong>. Ti mostro in un minuto i comandi chiave per studiare, ripetere ed essere interrogato a voce.`,
-      speech: "Benvenuto in Professore Vocale AI! Sono il tuo tutor accademico personale. Ti mostro in un minuto i comandi chiave per studiare, ripetere ed essere interrogato a voce."
+      badge: "Passo 1 di 9 • Benvenuto",
+      html: `Sono il tuo <strong>tutor accademico personale</strong>. Ti mostro in un minuto tutti i comandi per personalizzare lo studio, la voce e salvare i tuoi appunti.`,
+      speech: "Benvenuto in Professore Vocale AI! Sono il tuo tutor accademico personale. Ti mostro in un minuto tutti i comandi per personalizzare lo studio, la voce e salvare i tuoi appunti."
     },
     {
       target: ".project-card",
@@ -20,10 +20,23 @@
         const el = document.querySelector('.project-card');
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       },
-      title: "📂 Sessioni & Caricamento Dispense",
-      badge: "Passo 2 di 5 • I tuoi Materiali",
-      html: `In questa colonna puoi creare sessioni dedicate e <strong>caricare le tue slide, dispense o appunti in PDF</strong>. Il professore si atterrà fedelmente al tuo programma di studio!`,
-      speech: "In questa colonna a sinistra puoi creare sessioni di studio e caricare slide, dispense o appunti in PDF. Spiegherò e interrogherò basandomi fedelmente sul tuo materiale."
+      title: "📂 Progetto & Argomento di Studio",
+      badge: "Passo 2 di 9 • Sessioni",
+      html: `Dai un nome alla tua sessione e definisci l'argomento (es. <em>Esame di Diritto</em> o <em>Letteratura</em>) per salvare e organizzare le tue lezioni.`,
+      speech: "In questa prima sezione puoi dare un titolo alla tua sessione e definire l'argomento di studio per salvare e organizzare le tue lezioni."
+    },
+    {
+      target: "#sidebar-upload-section",
+      fallbackTarget: "#upload-box",
+      action: () => {
+        if (window.expandSidebar) window.expandSidebar();
+        const el = document.getElementById('sidebar-upload-section') || document.getElementById('upload-box');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      },
+      title: "📁 Aggiungi File & Dispense (PDF o Testo)",
+      badge: "Passo 3 di 9 • I tuoi Materiali",
+      html: `Clicca su <strong>Aggiungi File / Dispense</strong> o trascina i tuoi PDF, slide e note. Il professore si atterrà fedelmente al tuo programma per spiegare e interrogare!`,
+      speech: "Qui puoi caricare i tuoi file PDF, slide o appunti. Spiegherò e farò le domande basandomi esattamente sui tuoi testi di studio."
     },
     {
       target: ".mode-selector",
@@ -33,25 +46,68 @@
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       },
       title: "🧠 Modalità: Feynman vs Interrogazione",
-      badge: "Passo 3 di 5 • Metodo Didattico",
+      badge: "Passo 4 di 9 • Metodo Didattico",
       html: `<ul>
-        <li><strong>Spiegazione Feynman:</strong> ti spiego un concetto alla volta con analogie concrete e ti chiedo di rispiegarmelo a parole tue.</li>
-        <li><strong>Quiz & Interrogazione:</strong> ti pongo domande d'esame a sorpresa e valuto la tua risposta con voto e correzione.</li>
+        <li><strong>Spiegazione Feynman:</strong> ti spiego un concetto alla volta con esempi pratici e ti chiedo di rispiegarmelo a parole tue per colmare ogni dubbio.</li>
+        <li><strong>Quiz & Interrogazione:</strong> ti pongo domande d'esame e valuto la tua risposta con voto e correzione.</li>
       </ul>`,
-      speech: "Scegli come preferisci studiare: con la Spiegazione Feynman ti insegnerò un concetto alla volta chiedendoti di rispiegarmelo, mentre con Interrogazione ti farò vere domande d'esame con voto finale."
+      speech: "Scegli come studiare: con la Spiegazione Feynman ti insegno un concetto chiedendoti di rispiegarmelo a voce, mentre con Interrogazione ti farò vere domande d'esame con voto finale."
     },
     {
       target: "#sidebar-personality-section",
       fallbackTarget: "#personality-select",
       action: () => {
         if (window.expandSidebar) window.expandSidebar();
-        const el = document.getElementById('sidebar-personality-section') || document.getElementById('personality-select') || document.getElementById('quick-pitch-select');
+        const el = document.getElementById('sidebar-personality-section') || document.getElementById('personality-select');
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       },
-      title: "🌟 Personalità & Calore Vocale",
-      badge: "Passo 4 di 5 • Stile & Timbro",
-      html: `Scegli il docente ideale per te: <em>Divulgatore appassionato alla Barbero</em>, <em>Docente rigoroso da esame</em>, o <em>Tutor empatico</em>. Puoi anche impostare un <strong>timbro caldo e profondo</strong> per un ascolto confortevole.`,
-      speech: "Nella barra laterale puoi anche scegliere la mia personalità didattica e regolare il calore della mia voce per rendere l'ascolto naturale e rilassante."
+      title: "🌟 Stile & Personalità Docente",
+      badge: "Passo 5 di 9 • Personalità",
+      html: `Scegli lo stile didattico ideale per te:
+        <ul>
+          <li><strong>Divulgatore Appassionato</strong> (stile Barbero / Angela)</li>
+          <li><strong>Docente Rigoroso</strong> (severo per simulazioni d'esame)</li>
+          <li><strong>Tutor Empatico</strong> (incoraggiante e rassicurante)</li>
+        </ul>`,
+      speech: "Qui puoi scegliere la mia personalità: divulgatore appassionato, docente rigoroso da esame, oppure tutor empatico e amichevole."
+    },
+    {
+      target: "#sidebar-tone-section",
+      fallbackTarget: "#quick-pitch-select",
+      action: () => {
+        if (window.expandSidebar) window.expandSidebar();
+        const el = document.getElementById('sidebar-tone-section') || document.getElementById('quick-pitch-select');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      },
+      title: "☕ Calore, Tono Voce & Prova Subito",
+      badge: "Passo 6 di 9 • Timbro Vocale",
+      html: `Regola l'intonazione della voce: scegli un <strong>timbro caldo e profondo (-30Hz / -45Hz)</strong> per una voce radiofonica avvolgente. Tocca <strong>'🔊 Prova Tono Subito'</strong> per ascoltare all'istante l'anteprima!`,
+      speech: "In questa sezione puoi regolare il calore della mia voce su un timbro profondo e rilassante, e toccare Prova Tono Subito per ascoltarne l'anteprima in tempo reale."
+    },
+    {
+      target: "#sidebar-local-save-section",
+      fallbackTarget: "#btn-save-manual-summary",
+      action: () => {
+        if (window.expandSidebar) window.expandSidebar();
+        const el = document.getElementById('sidebar-local-save-section') || document.getElementById('btn-save-manual-summary');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      },
+      title: "💾 Salva in Locale (Scegli Cartella)",
+      badge: "Passo 7 di 9 • Salvataggio",
+      html: `A fine sessione puoi generare la <strong>Scheda di Studio con Nome</strong> (con concetti chiave, punti deboli e domande di ripasso) e scegliere dove salvarla sul tuo PC, oppure esportare l'intera trascrizione della lezione.`,
+      speech: "Quando hai finito la lezione, qui puoi generare la scheda riassuntiva con le domande per il ripasso e salvarla direttamente in una cartella a tua scelta sul tuo computer."
+    },
+    {
+      target: "#btn-settings",
+      action: () => {
+        if (window.expandSidebar) window.expandSidebar();
+        const el = document.getElementById('btn-settings');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      },
+      title: "⚙️ Regolazioni & Impostazioni Avanzate",
+      badge: "Passo 8 di 9 • Impostazioni",
+      html: `Toccando questo pulsante accedi al pannello avanzato: puoi regolare la <strong>velocità di parlata</strong>, attivare la <strong>clonazione vocale gratuita</strong> o con ElevenLabs, e configurare la sincronizzazione con <strong>Google Drive</strong>.`,
+      speech: "Da questo pulsante puoi accedere alle impostazioni avanzate per regolare la velocità della voce, clonare un timbro audio personalizzato o collegare il tuo Google Drive."
     },
     {
       target: "#btn-mic",
@@ -60,9 +116,9 @@
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       },
       title: "🎙️ Il Microfono: Parla a Voce Alta!",
-      badge: "Passo 5 di 5 • Interazione Vocale",
-      html: `Ed ecco il comando fondamentale: <strong>tocca il grande microfono in basso</strong> (o premi Spazio) e rispondi a voce. Ascolterò le tue parole e ti risponderò a voce in tempo reale!`,
-      speech: "Ed ecco il comando fondamentale: tocca il grande microfono in basso e parla normalmente a voce alta. Ascolterò le tue parole e ti risponderò a voce in tempo reale. Tocca Inizia per cominciare!"
+      badge: "Passo 9 di 9 • Si Parte!",
+      html: `Ed ecco il comando più importante: <strong>tocca il grande microfono in basso</strong> (o premi la barra Spazio) e rispondi a voce. Ascolterò le tue parole e ti risponderò a voce in tempo reale. Tocca Inizia per cominciare!`,
+      speech: "Ed ecco il comando fondamentale: tocca il grande microfono in basso e parla normalmente a voce alta. Ascolterò le tue parole e ti risponderò a voce in tempo reale. Tocca Inizia a Studiare per cominciare!"
     }
   ];
 
@@ -99,7 +155,7 @@
 
       <div class="tour-card" id="tour-card" role="dialog" aria-modal="true">
         <div class="tour-card-header">
-          <span class="tour-badge" id="tour-badge">Passo 1 di 5</span>
+          <span class="tour-badge" id="tour-badge">Passo 1 di 9</span>
           <div class="tour-header-actions">
             <button class="tour-voice-toggle-btn" id="tour-voice-toggle" title="Attiva/Disattiva voce narrante">🔊 Voce ON</button>
             <button class="tour-close-btn" id="tour-btn-close" title="Esci dalla guida">&times;</button>
@@ -247,11 +303,6 @@
     if (!targetEl && step.fallbackTarget) {
       try { targetEl = document.querySelector(step.fallbackTarget); } catch (e) {}
     }
-    if (!targetEl && currentStepIndex === 3) {
-      targetEl = document.getElementById('sidebar-personality-section') ||
-                 document.getElementById('personality-select') ||
-                 document.getElementById('quick-pitch-select');
-    }
 
     const rect = targetEl ? targetEl.getBoundingClientRect() : null;
     const isVisible = Boolean(targetEl && rect && rect.width > 0 && rect.height > 0);
@@ -261,11 +312,6 @@
       targetEl.classList.add('tour-active-element');
       currentHighlightedEl = targetEl;
 
-      try {
-        targetEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      } catch (e) {}
-
-      const rect = targetEl.getBoundingClientRect();
       const padding = 12;
       const x = Math.max(4, rect.left - padding);
       const y = Math.max(4, rect.top - padding);

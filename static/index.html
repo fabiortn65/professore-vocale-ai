@@ -85,7 +85,7 @@
       </div>
 
       <!-- Calore & Tono della Voce Immediato -->
-      <div class="sidebar-section">
+      <div class="sidebar-section" id="sidebar-tone-section">
         <label for="quick-pitch-select">Calore & Tono della Voce:</label>
         <select id="quick-pitch-select" class="form-select">
           <option value="-45Hz">☕ Molto Caldo & Profondo (-45Hz)</option>
@@ -144,7 +144,7 @@
       </div>
 
       <!-- Materiali di Supporto Multi-File -->
-      <div class="sidebar-section">
+      <div class="sidebar-section" id="sidebar-upload-section">
         <label>Materiali di Studio (Multi-File):</label>
         <div class="upload-box" id="upload-box">
           <input type="file" id="files-input" accept=".pdf,.txt,.md" multiple style="display: none;">
@@ -161,7 +161,7 @@
       </div>
 
       <!-- Salvataggio Manuale Locale con Scelta Cartella -->
-      <div class="sidebar-section action-card manual-save-card">
+      <div class="sidebar-section action-card manual-save-card" id="sidebar-local-save-section">
         <h3>💾 Salva in Locale (Scegli Cartella)</h3>
         <p class="small-text">Scegli dove salvare i tuoi appunti e schemi direttamente sul tuo computer.</p>
         <div class="manual-save-buttons">
@@ -425,6 +425,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
   <script src="/static/app.js?v=51"></script>
-  <script src="/static/tour.js?v=4"></script>
+  <script src="/static/tour.js?v=5"></script>
 </body>
 </html>
