@@ -41,11 +41,11 @@
       speech: "Scegli come preferisci studiare: con la Spiegazione Feynman ti insegnerò un concetto alla volta chiedendoti di rispiegarmelo, mentre con Interrogazione ti farò vere domande d'esame con voto finale."
     },
     {
-      target: "#personality-select",
-      fallbackTarget: "#quick-pitch-select",
+      target: "#sidebar-personality-section",
+      fallbackTarget: "#personality-select",
       action: () => {
         if (window.expandSidebar) window.expandSidebar();
-        const el = document.getElementById('personality-select') || document.getElementById('quick-pitch-select');
+        const el = document.getElementById('sidebar-personality-section') || document.getElementById('personality-select') || document.getElementById('quick-pitch-select');
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       },
       title: "🌟 Personalità & Calore Vocale",
@@ -242,13 +242,21 @@
 
     let targetEl = null;
     if (step.target) {
-      targetEl = document.querySelector(step.target);
-      if (!targetEl && step.fallbackTarget) {
-        targetEl = document.querySelector(step.fallbackTarget);
-      }
+      try { targetEl = document.querySelector(step.target); } catch (e) {}
+    }
+    if (!targetEl && step.fallbackTarget) {
+      try { targetEl = document.querySelector(step.fallbackTarget); } catch (e) {}
+    }
+    if (!targetEl && currentStepIndex === 3) {
+      targetEl = document.getElementById('sidebar-personality-section') ||
+                 document.getElementById('personality-select') ||
+                 document.getElementById('quick-pitch-select');
     }
 
-    if (targetEl && targetEl.offsetParent !== null) {
+    const rect = targetEl ? targetEl.getBoundingClientRect() : null;
+    const isVisible = Boolean(targetEl && rect && rect.width > 0 && rect.height > 0);
+
+    if (isVisible) {
       // Elemento presente e visibile: ingrandisci e rendi perfettamente visibile
       targetEl.classList.add('tour-active-element');
       currentHighlightedEl = targetEl;
