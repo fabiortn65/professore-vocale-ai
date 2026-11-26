@@ -75,6 +75,17 @@ ORDINALS = {
 
 ITALIAN_PHONETIC_ACCENTS = [
     # Disambiguazione accenti tonici italiani (parole sdrucciole e omografi frequenti)
+    (r'\bchiedendoti\b', 'chiedèndoti'),
+    (r'\bspiegandoti\b', 'spiegàndoti'),
+    (r'\bmostrandoti\b', 'mostràndoti'),
+    (r'\bricordandoti\b', 'ricordàndoti'),
+    (r'\baiutandoti\b', 'aiutàndoti'),
+    (r'\bponendoti\b', 'ponèndoti'),
+    (r'\bsoffermandoti\b', 'soffermàndoti'),
+    (r'\bascoltandoti\b', 'ascoltàndoti'),
+    (r'\bguidandoti\b', 'guidàndoti'),
+    (r'\bfiles\b', 'fails'),
+    (r'\bfile\b', 'fail'),
     (r'\bsubito\b', 'sùbito'),
     (r'\bancora\b', 'ancòra'),
     (r'\bambito\b', 'àmbito'),
@@ -102,7 +113,7 @@ ITALIAN_PHONETIC_ACCENTS = [
     (r'\bA\.I\.\b', 'intelligenza artificiale'),
     (r'\bUE\b', 'Unione Europea'),
     (r'\bU\.E\.\b', 'Unione Europea'),
-    (r'\bPDF\b', 'pi-di-effe'),
+    (r'\b(?:PDF|pdf)\b', 'pi-di-effe'),
     (r'\bDNA\b', 'di-enne-a'),
     (r'\bRNA\b', 'erre-enne-a'),
     (r'\bvs\b', 'contro'),
