@@ -122,6 +122,11 @@ def clean_text_for_speech(text: str) -> str:
     text = re.sub(r'\(', ', ', text)
     text = re.sub(r'\)', ', ', text)
 
+    # Sostituisce puntini di sospensione prolungati (...) e trattini multipli con una virgola naturale
+    # per evitare che il sintetizzatore Microsoft inserisca pause mute prolungate e innaturali
+    text = re.sub(r'\.{2,}', ', ', text)
+    text = re.sub(r'[-–—]{2,}', ', ', text)
+
     # Percentuali (45% -> 45 per cento)
     text = re.sub(r'(\d+)\s*%', r'\1 per cento', text)
 

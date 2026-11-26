@@ -273,13 +273,24 @@ async function speakText(text, isManual = false) {
       ttsUrl += `&custom_voice_id=${encodeURIComponent(state.customVoiceId)}`;
     }
 
-    const audio = new Audio(ttsUrl);
+    // Pre-buffering completo tramite Blob in memoria locale:
+    // Elimina del tutto le interruzioni casuali e i buchi di silenzio a metà frase dovuti a micro-latenze di streaming
+    const res = await fetch(ttsUrl);
+    if (!res.ok) throw new Error('Errore scaricamento audio');
+    if (myToken !== audioPlayToken) return;
+
+    const audioBlob = await res.blob();
+    if (myToken !== audioPlayToken) return;
+
+    const blobUrl = URL.createObjectURL(audioBlob);
+    const audio = new Audio(blobUrl);
     currentAudio = audio;
 
     audio.onplay = () => {
       // Se nel frattempo è partita un'altra voce o è stato premuto stop, blocca subito
       if (myToken !== audioPlayToken) {
         audio.pause();
+        try { URL.revokeObjectURL(blobUrl); } catch (e) {}
         return;
       }
       state.isSpeaking = true;
@@ -288,14 +299,16 @@ async function speakText(text, isManual = false) {
     };
 
     audio.onended = () => {
+      try { URL.revokeObjectURL(blobUrl); } catch (e) {}
       if (myToken === audioPlayToken) {
         stopSpeaking();
       }
     };
 
     audio.onerror = (e) => {
+      try { URL.revokeObjectURL(blobUrl); } catch (e) {}
       if (myToken !== audioPlayToken) return;
-      console.warn('Errore streaming audio neurale, fallback su sintesi browser:', e);
+      console.warn('Errore riproduzione audio neurale, fallback su sintesi browser:', e);
       fallbackSpeech(text, myToken);
     };
 
@@ -935,17 +948,24 @@ async function playTonePreview(statusElement, buttonElement) {
     const sampleText = "Ascolta questo passaggio. Questa è una prova di tonalità calda per il professore vocale.";
     const previewUrl = `/api/tts-stream?text=${encodeURIComponent(sampleText)}&voice=${encodeURIComponent(selectedVoice)}&rate=${encodeURIComponent(rateStr)}&pitch=${encodeURIComponent(selectedPitch)}&provider=edge&_t=${Date.now()}`;
     
-    const audio = new Audio(previewUrl);
+    const res = await fetch(previewUrl);
+    if (!res.ok) throw new Error('Errore preview');
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
+
+    const audio = new Audio(blobUrl);
     currentAudio = audio;
     audio.onplay = () => {
       if (statusElement) statusElement.textContent = '🔊 In riproduzione...';
     };
     audio.onended = () => {
+      try { URL.revokeObjectURL(blobUrl); } catch (e) {}
       if (statusElement) statusElement.textContent = '';
       if (buttonElement) buttonElement.disabled = false;
       stopSpeaking();
     };
     audio.onerror = () => {
+      try { URL.revokeObjectURL(blobUrl); } catch (e) {}
       if (statusElement) statusElement.textContent = '⚠️ Errore';
       if (buttonElement) buttonElement.disabled = false;
     };

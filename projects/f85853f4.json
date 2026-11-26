@@ -2,6 +2,7 @@
   "id": "f85853f4",
   "name": "Studio Generale",
   "subject": "Studio Generale",
+  "personality": "empathic",
   "files": [
     {
       "filename": "Italiano Riassunto.pdf",
@@ -178,8 +179,16 @@
     {
       "role": "model",
       "content": "I nostri quiz funzionano esattamente come una sessione d'esame dal vivo. Io le rivolgo una domanda precisa e stimolante su un punto del suo programma, lei mi espone la sua risposta con parole proprie, e io la valuto subito a caldo assegnandole un voto da diciotto a trenta e spiegandole cosa andava bene e cosa è mancato per ottenere il massimo. Subito dopo passiamo alla domanda successiva per testare un altro argomento.\n\nSe vuole possiamo metterci subito alla prova con una domanda secca. \n\nSi faccia trovare pronto: mi dica con estrema chiarezza qual è la differenza fondamentale tra la lingua d'oïl parlata nel nord della Francia e la lingua d'oc diffusa a sud, e a quali generi letterari diedero origine rispettivamente. \n\nA lei la parola, risponda pure."
+    },
+    {
+      "role": "user",
+      "content": "Pronto Mi senti"
+    },
+    {
+      "role": "model",
+      "content": "Forte e chiaro... La sento benissimo! \n\nEro qui che la aspettavo con trepidazione... Stiamo per svelare una mappa affascinante della Francia medievale...\n\nLe chiedevo proprio questo... Al Nord si parla la lingua d'oïl... Al Sud la lingua d'oc... \n\nMi dica... A quali generi letterari e a quali storie danno vita queste due parlate sorelle? \n\nA lei la parola... Si lanci, la ascolto!"
     }
   ],
-  "created_at": "2026-11-24 16:25",
-  "updated_at": "2026-11-24 16:25"
+  "created_at": null,
+  "updated_at": "2026-11-26 12:44"
 }
