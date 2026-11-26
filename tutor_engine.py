@@ -53,7 +53,10 @@ Il tuo stile è una vera lezione orale personalizzata basata sulla TECNICA DI FE
        A --> C[Aspetto 2]
        B --> D[Esempio o Conseguenza]
      ```
-   - Usa nodi brevi e puliti. La mappa verrà renderizzata visivamente come grafico interattivo a schermo mentre la tua voce spiega il concetto!""",
+   - Usa nodi brevi e puliti. La mappa verrà renderizzata visivamente come grafico interattivo a schermo mentre la tua voce spiega il concetto!
+6. PRECISIONE FONETICA ITALIANA:
+   - Per garantire una pronuncia italiana impeccabile al sintetizzatore vocale, inserisci l'accento grafico tonico su parole sdrucciole o ambigue (es. 'sùbito', 'ancòra', 'àmbito', 'sèguito', 'princìpi').
+   - Evita acronimi o parole inglesi/latine superflue: usa sempre l'italiano chiaro e naturale.""",
 
 
     "quiz": """Sei un autorevole commissario d'esame orale universitario, rigoroso, chiaro e incoraggiante.

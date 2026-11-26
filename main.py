@@ -73,6 +73,48 @@ ORDINALS = {
     '8°': 'ottavo', '9°': 'nono', '10°': 'decimo'
 }
 
+ITALIAN_PHONETIC_ACCENTS = [
+    # Disambiguazione accenti tonici italiani (parole sdrucciole e omografi frequenti)
+    (r'\bsubito\b', 'sùbito'),
+    (r'\bancora\b', 'ancòra'),
+    (r'\bambito\b', 'àmbito'),
+    (r'\bambiti\b', 'àmbiti'),
+    (r'\bseguito\b', 'sèguito'),
+    (r'\bregime\b', 'regìme'),
+    (r'\brubrica\b', 'rubrìca'),
+    (r'\bedile\b', 'edìle'),
+    (r'\bedili\b', 'edìli'),
+    (r'\bcircuito\b', 'circùito'),
+    (r'\bbeneficio\b', 'benefìcio'),
+    (r'\bbenefici\b', 'benefìci'),
+    (r'\bscandinavo\b', 'scandinàvo'),
+    (r'\bdiocesi\b', 'diòcesi'),
+    (r'\bvalutano\b', 'vàlutano'),
+    (r'\bindicano\b', 'ìndicano'),
+    (r'\boccupano\b', 'òccupano'),
+    (r'\besaminano\b', 'esàminano'),
+    (r'\bgenerano\b', 'gènerano'),
+    (r'\bdeterminano\b', 'detèrminano'),
+    (r'\bconsiderano\b', 'consìderano'),
+    (r'\bmodificano\b', 'modìficano'),
+    # Sigle e acronimi pronunciati all'italiana
+    (r'\bAI\b', 'intelligenza artificiale'),
+    (r'\bA\.I\.\b', 'intelligenza artificiale'),
+    (r'\bUE\b', 'Unione Europea'),
+    (r'\bU\.E\.\b', 'Unione Europea'),
+    (r'\bPDF\b', 'pi-di-effe'),
+    (r'\bDNA\b', 'di-enne-a'),
+    (r'\bRNA\b', 'erre-enne-a'),
+    (r'\bvs\b', 'contro'),
+    (r'\bvs\.\b', 'contro'),
+    # Espressioni latine frequenti
+    (r'\bde facto\b', 'de fatto'),
+    (r'\ba priori\b', 'a priòri'),
+    (r'\ba posteriori\b', 'a posteriòri'),
+    (r'\bstatus quo\b', 'status cuò'),
+    (r'\bad hoc\b', 'ad oc')
+]
+
 def clean_text_for_speech(text: str) -> str:
     # Rimuove schemi grafici Mermaid prima della sintesi vocale
     text = re.sub(r'```mermaid[\s\S]*?```', '', text, flags=re.IGNORECASE)
@@ -129,6 +171,12 @@ def clean_text_for_speech(text: str) -> str:
 
     # Percentuali (45% -> 45 per cento)
     text = re.sub(r'(\d+)\s*%', r'\1 per cento', text)
+
+    # Correzioni e disambiguazioni di pronuncia e accento tonico italiano
+    for pat, repl in ITALIAN_PHONETIC_ACCENTS:
+        # Se il pattern ha maiuscole esatte (es. \bAI\b), rispetta il case, altrimenti case-insensitive
+        flags = 0 if any(c.isupper() for c in pat.replace(r'\b', '').replace('.', '')) else re.IGNORECASE
+        text = re.sub(pat, repl, text, flags=flags)
 
     # Pulizia virgole e spazi multipli
     text = re.sub(r'\s+,', ',', text)

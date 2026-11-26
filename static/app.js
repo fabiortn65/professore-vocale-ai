@@ -184,10 +184,10 @@ function stopRecording() {
 
 // Voci Neurali Didattiche di Alta Qualità (Edge-TTS)
 const NEURAL_VOICES = [
-  { id: 'it-IT-DiegoNeural', label: '👨‍🏫 Professore Diego (Tono caldo, autorevole ed espressivo - Consigliato)' },
-  { id: 'it-IT-ElsaNeural', label: '👩‍🏫 Professoressa Elsa (Tono chiaro, brillante ed empatico)' },
-  { id: 'it-IT-GiuseppeMultilingualNeural', label: '👨‍🏫 Docente Giuseppe (Tono accademico e formale)' },
-  { id: 'it-IT-IsabellaNeural', label: '👩‍🏫 Professoressa Isabella (Tono calmo e riflessivo)' }
+  { id: 'it-IT-DiegoNeural', label: '👨‍🏫 Professore Diego (Italiano puro, naturale e caldo - Consigliato)' },
+  { id: 'it-IT-ElsaNeural', label: '👩‍🏫 Professoressa Elsa (Italiano puro, chiaro ed empatico)' },
+  { id: 'it-IT-GiuseppeMultilingualNeural', label: '👨‍🏫 Docente Giuseppe (Multilingue - inflessioni accademiche)' },
+  { id: 'it-IT-IsabellaNeural', label: '👩‍🏫 Professoressa Isabella (Italiano calmo e riflessivo)' }
 ];
 
 function loadVoices() {
